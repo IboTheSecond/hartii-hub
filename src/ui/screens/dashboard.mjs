@@ -93,10 +93,13 @@ function systemCard(ctx, x, y, w, h) {
   }
   clearRow(s, r.x, row, r.w);
   s.text(r.x, row, 'load', S.muted); s.text(r.x + 5, row, ctx.sparklineStr(v.hist.cpu, r.w - 5, 0, 100), S.upDim); row++;
+  if (row >= r.y + r.h) return;
   clearRow(s, r.x, row, r.w);
   kv(s, r.x, row++, 'temp', sys.tempC != null ? `${sys.tempC.toFixed(0)} C` : 'n/a: Node cannot read it on this OS', sys.tempC != null ? (sys.tempC > 85 ? S.warnB : S.ink) : S.muted, 6, r.w - 6);
+  if (row >= r.y + r.h) return;
   clearRow(s, r.x, row, r.w);
   kv(s, r.x, row++, 'cpu', `${v.cores ?? sys.cores} threads, ${v.laptop === 'laptop' ? 'laptop' : v.laptop === 'desktop' ? 'desktop' : 'laptop?'}`, S.ink, 6, r.w - 6);
+  if (row >= r.y + r.h) return;
   clearRow(s, r.x, row, r.w);
   kv(s, r.x, row, 'guard', v.cfg.ui.guard ? 'on' : 'off', v.cfg.ui.guard ? S.up : S.warn, 6);
 }
@@ -136,9 +139,9 @@ export default {
   render(ctx, r) {
     const { w } = r;
     if (w >= 100) {
-      const half = Math.floor(w / 2), ch = Math.min(10, Math.max(8, Math.floor(r.h * 0.34)));
+      const half = Math.floor(w / 2), ch = r.h >= 22 ? 10 : 9;
       quaiCard(ctx, r.x, r.y, half, ch); moneroCard(ctx, r.x + half, r.y, w - half, ch);
-      const mh = Math.min(8, Math.max(6, Math.floor((r.h - ch) * 0.4)));
+      const mh = r.h - ch >= 17 ? 8 : 7;
       systemCard(ctx, r.x, r.y + ch, 46, mh); earningsCard(ctx, r.x + 46, r.y + ch, w - 46, mh);
       eventsCard(ctx, r.x, r.y + ch + mh, w, r.h - ch - mh);
     } else {

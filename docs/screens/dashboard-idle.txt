@@ -10,7 +10,8 @@
 │ mode     solo                                            ││ wallet   not set: the hub never invents one              │
 │·payout   not set (required)                              ││·pool     pool.supportxmr.com:3333                        │
 │ dry run  on: nothing is submitted                        ││ threads  10 of 12 (2 cores stay free by default)         │
-│························································· ││························································· │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│ ························································ ││ ························································ │
 ╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
 ╭─ SYSTEM ───────────────────────────────────╮╭─ EXPECTED EARNINGS  (the engines' own numbers, never invented) ────────╮
 │·cpu █▋░░░░░░░░░░░░░░░░░░░░░░   7%          ││·QUAI    n/a: start the Quai miner (or run profit on the Quai tab)      │
@@ -29,8 +30,7 @@
 │                                                                                                                      │
 │·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
 │                                                                                                                      │
-│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
-│ 18:04:08  hub    hartii-hub 0.1.0 ready. Nothing is running.                                                         │
+│·18:04:08  hub    hartii-hub 0.1.0 ready. Nothing is running.                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  ○ nothing running. Start an engine from its tab (s). Dry run is on by default for Quai.
  2 quai  3 monero  4 bench  5 logs  6 settings  7 help                                                          q quit

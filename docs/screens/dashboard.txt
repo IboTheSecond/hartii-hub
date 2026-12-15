@@ -10,7 +10,8 @@
 │ ● SHA :3333  ● Scrypt :3334  ● KawPoW :3335  ● Hathor    ││ dataset ████████████████████████████████████ ready       │
 │·workers 3 connected       height 981712  template 2s     ││·pool    pool.supportxmr.com:3333                         │
 │ lock 0  public RPC = lock 0: no lock bonus               ││ expect 1 share per 81 s at diff 1000                     │
-│····································∩∩▸                   ││·························∩∩▸                              │
+│·pid 18344  payout 0x0012...5678                          ││·pid 20488  wallet 4DemoD...moDe                          │
+│ ···································∩∩▸                   ││ ························∩∩▸                              │
 ╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
 ╭─ SYSTEM ───────────────────────────────────╮╭─ EXPECTED EARNINGS  (the engines' own numbers, never invented) ────────╮
 │·cpu ███████████████████▉░░░░  83%          ││·QUAI    ~11.624 QUAI/day  (~0.22 EUR at 0.019 EUR/QUAI)                │
@@ -21,16 +22,15 @@
 │ guard on                                   ││                                                                        │
 ╰────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────╯
 ╭─ LAST EVENTS ────────────────────────────────────────────────────────────────────────────────────────── full log: 5 ─╮
-│·17:23:00  hub    hartii-hub 0.1.0 ready. Dry run is on for Quai.                                                     │
-│ 17:24:10  quai   Quai started: solo mode, DRY RUN (nothing is submitted), payout 0x0012...5678                       │
-│·17:24:21  quai   Quai: engine is up, status is flowing                                                               │
-│ 17:30:52  quai   Quai: worker connected: rig1 (192.168.1.40) on sha                                                  │
-│·17:46:03  monero Monero started: full mode, 10 threads, wallet 4DemoD...DeDe                                         │
-│ 17:47:32  monero Monero: dataset ready in 1498 s, hashing                                                            │
-│·17:57:41  monero Monero: share accepted (6 ok / 0 rejected)                                                          │
-│ 18:02:52  monero Monero: share accepted (7 ok / 0 rejected)                                                          │
-│·18:03:50  quai   Quai: worker connected: gpu1 (192.168.1.42) on kawpow                                               │
-│ 18:04:09  quai   Quai: SHA-256 share rejected (stale) from bitaxe1                                                   │
+│·17:24:10  quai   Quai started: solo mode, DRY RUN (nothing is submitted), payout 0x0012...5678                       │
+│ 17:24:21  quai   Quai: engine is up, status is flowing                                                               │
+│·17:30:52  quai   Quai: worker connected: rig1 (192.168.1.40) on sha                                                  │
+│ 17:46:03  monero Monero started: full mode, 10 threads, wallet 4DemoD...DeDe                                         │
+│·17:47:32  monero Monero: dataset ready in 1498 s, hashing                                                            │
+│ 17:57:41  monero Monero: share accepted (6 ok / 0 rejected)                                                          │
+│·18:02:52  monero Monero: share accepted (7 ok / 0 rejected)                                                          │
+│ 18:03:50  quai   Quai: worker connected: gpu1 (192.168.1.42) on kawpow                                               │
+│·18:04:09  quai   Quai: SHA-256 share rejected (stale) from bitaxe1                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  ● running: Quai miner, Monero miner
  2 quai  3 monero  4 bench  5 logs  6 settings  7 help                                                          q quit
