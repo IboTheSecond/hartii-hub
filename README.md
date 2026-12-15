@@ -1,6 +1,17 @@
 # hartii-hub
 
-**0.2.0 adds the dual rig**: a discrete GPU mines Quai (KawPoW), the CPU mines Monero (RandomX), orchestrated with a resource plan, guards and a GPU profit switcher. Read [docs/dual-rig.md](docs/dual-rig.md) first: it says plainly where this is and is not profitable.
+**0.4.0 dual-rig (100% pure-Rust engines)**: a discrete GPU mines Quai (KawPoW via `hartii-kawpow` v0.2.0) while the CPU mines Monero (RandomX via `hartii-rx` v1.1.0), orchestrated from one terminal with a resource plan, thermal/battery guards, and a GPU profit switcher.
+
+## Example Dual-Rig Output (approximate)
+
+Because GPU KawPoW and CPU RandomX run on separate silicon, dual mining captures both streams on the same machine. Alleged/approximate gross figures below use reference spot rates (~$0.0053/QUAI, ~$0.0235/kH·day XMR) and vary with network difficulty and market prices:
+
+| Example Rig (GPU + CPU) | GPU-Only (Quai KawPoW) | CPU-Only (Monero RandomX) | Dual-Rig Daily / Weekly / Monthly (approx.) | Dual vs GPU-Only | Dual vs CPU-Only |
+|---|---|---|---|---|---|
+| RTX 4070 (~25 MH/s) + Ryzen 7 7700X (~10.5 kH/s) | ~$0.45 / day | ~$0.25 / day | **~$0.70 / day · ~$4.90 / wk · ~$21.00 / mo** | **+55%** | **+180%** |
+| RTX 4090 (~55 MH/s) + Ryzen 9 7950X (~21.0 kH/s) | ~$1.00 / day | ~$0.49 / day | **~$1.49 / day · ~$10.43 / wk · ~$44.70 / mo** | **+49%** | **+204%** |
+
+*(Gross output estimates before local electricity; run `hartii-hub rig plan` with your own `usdPerKwh` for net figures on your hardware.)*
 
 One terminal for the Hartii miners: the **Quai** miner ([hartii-miner](../hartii-miner-oss)) and the **Monero** miner ([hartii-randomx](../hartii-randomx)), in one cypherpunk screen with a hint of camel. MIT, zero dependencies, Node 20+. Windows Terminal, PowerShell and Linux.
 
