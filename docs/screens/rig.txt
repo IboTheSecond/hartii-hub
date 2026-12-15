@@ -1,0 +1,36 @@
+───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.2.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
+  ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  30.1 MH/s    XMR ● RUNNING  10312.40 H/s                         cpu 88%  ram 41%
+  1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP   8 RIG           tab/←→ switch  1-8 jump  q quit
+╭─ GPU  ->  Quai KawPoW ───────────────────────────────────╮╭─ CPU  ->  Monero RandomX ────────────────────────────────╮
+│·NVIDIA GeForce RTX 4070  12 GB (nvidia-smi)              ││·AMD Ryzen 7 5700X 8-Core Processor  8c/16t  L3 32 MB     │
+│ front ● RUNNING hartii-miner :3335 DRY RUN               ││ engine ● RUNNING external, user-installed v6.21.0        │
+│·miner ● RUNNING external, user-installed v0.26.8         ││·threads 7/16  cores-1, L3/2  below-normal prio           │
+│ 30.1 MH/s     ██████████▇▇▇▇▇▇▇▇▇▇████████████████████▇▇ ││ 10312.4 H/s   ███▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇██████████▇▇▇▇▇▇▇▇▇ │
+│·temp    ███████████████████████████░░░░░░░░ 64 C  cut 83 ││·cpu     ██████████████████████████████████████▊░░░░░ 88% │
+│ power   ████████████████████████▍░░░░░░░░ 148 W  rec 140 ││ temp   n/a: Windows does not expose CPU temperature to a │
+│·shares 212 ok  2 rej   front: 212 accepted               ││·ram     ██▊░░░░░░░░░░░░░░░░░░ needs 2.8 GB, 21.0 GB free │
+│                                                          ││ shares 41 ok  0 rej                                      │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│ ·············································∩∩▸         ││ ························································ │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+╭─ ELIGIBILITY AND PLAN ─────────── rig plan / rig detect ─╮╭─ EARNINGS  (engines' own numbers) ───────────────────────╮
+│·● ELIGIBLE: dual rig (discrete GPU + enough RAM)         ││·QUAI   ~21.586 QUAI/day, ~0.105 EUR (hartii-miner estim… │
+│ CPU 7 threads, needs 2.8 GB RAM; GPU limit 140 W, targe… ││ GPU    Quai KawPoW: 0.109 USD/day gross at 148 W (harti… │
+│·economics: not profitable at 0.12 USD/kWh: loses 0.24 U… ││·XMR    10.312 kH/s x 0.0235 USD/kH/s-day = 0.2423 USD/d… │
+│                                                          ││        power price 0.12 USD/kWh. See docs/dual-rig.md s… │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                          ││                                                          │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+╭─ DECISION LOG  (plan, guards, restarts, GPU switching) ───────────────────── GPU now: quai-kawpow  challenger pearl ─╮
+│·16:54:10  plan     rig start: 7 CPU threads (xmrig), GPU NVIDIA GeForce RTX 4070 via hartii-miner KawPoW :3335, QUA… │
+│ 16:54:12  engine   xmrig started (external, user-installed, v6.21.0)                                                 │
+│·16:54:31  engine   gpuminer started (external, user-installed, v0.26.8)                                              │
+│ 17:16:00  guard    GPU at 84 C (cutoff 83 C): GPU miner stopped                                                      │
+│·17:20:09  guard    GPU cooled to 71 C: resuming                                                                      │
+│ 17:43:12  switch   challenger pearl (net +1.53 USD/day) beats quai-kawpow (-0.32): waiting, held 21 of 30 min        │
+│·18:03:42  switch   quai-kawpow stays until pearl has held 30 min                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ● running: Dual rig (GPU miner + front + CPU)
+ s stop rig  d re-detect hardware  6 settings (engine paths, price)                                             q quit

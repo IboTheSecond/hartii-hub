@@ -40,7 +40,7 @@ export class MoneroEngine extends Engine {
     const argv = [this.cli(), ...this.args()];
     this.cmd = maskInText(`${this.nodeBin()} ${argv.join(' ')}`, this.secrets());
     let child;
-    try { child = spawnTracked(this.nodeBin(), argv); } catch (e) { return { ok: false, reason: `could not start: ${e.message}` }; }
+    try { child = spawnTracked(this.nodeBin(), argv, { lowPriority: !!this.getConfig().rig?.lowPriority }); } catch (e) { return { ok: false, reason: `could not start: ${e.message}` }; }
     this.proc = child; this.startedAt = this.now(); this.phase = 'connecting';
     this.setState('starting');
     this.event(`Monero started: ${m.mode} mode, ${m.threads} threads, ${m.pool}, wallet ${maskAddr(m.wallet)}`);

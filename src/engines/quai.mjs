@@ -120,12 +120,13 @@ export class QuaiEngine extends Engine {
   }
 
   /** profit | doctor | lmt | selftest : the engine's own commands. profit and lmt read public data (read-only network), selftest is fully offline. */
-  async runTool(name, { onLine } = {}) {
+  async runTool(name, opts = {}) {
+    const { onLine } = opts;
     const cli = this.cli();
     if (!cli) return { ok: false, error: 'hartii-miner not found: set paths.quaiCli in Settings or HARTII_MINER_CLI' };
     const cfg = this.getConfig();
     const addr = cfg.quai.address;
-    const argv = { profit: ['profit', '--json'], doctor: ['doctor', '--json', ...(addr ? ['--quai', addr] : [])], lmt: ['lmt', '--json'], selftest: ['test'] }[name];
+    const argv = { profit: ['profit', '--json', ...(opts.args || [])], doctor: ['doctor', '--json', ...(addr ? ['--quai', addr] : [])], lmt: ['lmt', '--json'], selftest: ['test'] }[name];
     if (!argv) return { ok: false, error: `unknown tool ${name}` };
     const r = await runCollect(this.nodeBin(), [cli, ...argv], { timeoutMs: name === 'selftest' ? 150_000 : 60_000, env: this.env(), onLine });
     let res;

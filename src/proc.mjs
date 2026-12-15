@@ -1,13 +1,15 @@
 // Child process registry. Every process the hub starts is tracked here so that quitting, Ctrl+C, a crash or SIGTERM can never leave a miner behind.
 import { spawn, spawnSync } from 'node:child_process';
+import os from 'node:os';
 
 export const registry = new Set();
 const isWin = process.platform === 'win32';
 
-export function spawnTracked(cmd, args, { env, cwd } = {}) {
+export function spawnTracked(cmd, args, { env, cwd, lowPriority = false } = {}) {
   const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env }, cwd, windowsHide: true, detached: !isWin });
   registry.add(child);
   child.once('exit', () => registry.delete(child));
+  if (lowPriority && child.pid) { try { os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* not permitted: keep normal priority */ } }
   child.once('error', () => registry.delete(child)); // spawn failure: the caller also listens, this only prevents an unhandled 'error'
   return child;
 }
@@ -20,6 +22,8 @@ export function killTreeSync(child) {
     else { try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } }
   } catch { /* already gone */ }
 }
+/** Kill one process tree by a pid WE recorded (never by name, never a sweep). */
+export function killPidTreeSync(pid) { killTreeSync({ pid }); }
 export function killAllSync() { for (const c of [...registry]) killTreeSync(c); registry.clear(); }
 
 const exited = (c) => c.exitCode !== null || c.signalCode !== null;

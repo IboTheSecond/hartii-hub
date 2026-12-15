@@ -1,0 +1,8 @@
+Architecture:                    x86_64
+CPU(s):                          24
+Thread(s) per core:              2
+Core(s) per socket:              16
+Socket(s):                       1
+Model name:                      12th Gen Intel(R) Core(TM) i9-12900K
+L2 cache:                        14 MiB (10 instances)
+L3 cache:                        30 MiB (1 instance)

@@ -8,7 +8,7 @@ import dashboard from './screens/dashboard.mjs';
 
 export const SCREENS = { dash: dashboard };
 export async function loadScreens() {
-  const mods = await Promise.all(['quai', 'monero', 'bench', 'logs', 'settings', 'help'].map((n) => import(`./screens/${n}.mjs`).then((m) => m.default).catch(() => null)));
+  const mods = await Promise.all(['quai', 'monero', 'bench', 'logs', 'settings', 'help', 'rig'].map((n) => import(`./screens/${n}.mjs`).then((m) => m.default).catch(() => null)));
   for (const m of mods) if (m) SCREENS[m.id] = m;
   return SCREENS;
 }

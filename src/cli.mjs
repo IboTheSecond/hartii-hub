@@ -1,5 +1,5 @@
 // hartii-hub command line: the TUI, one-shot views, snapshots, a headless runner and a doctor.
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Hub } from './hub.mjs';
 import { loadConfig, configPath, hubHome, HUB_ROOT, saveConfig } from './config.mjs';
@@ -10,10 +10,13 @@ import { renderSnapshot } from './snapshots.mjs';
 import { colorDepth } from './theme.mjs';
 import { clockStr, tilde } from './format.mjs';
 import { findCli } from './engines/engine.mjs';
+import { realDetect, evaluateEligibility } from './rig/detect.mjs';
+import { planRig } from './rig/plan.mjs';
+import { killPidTreeSync } from './proc.mjs';
 
 export const VERSION = JSON.parse(readFileSync(join(HUB_ROOT, 'package.json'), 'utf8')).version;
-const SCREEN_ALIAS = { dash: 'dash', dashboard: 'dash', quai: 'quai', xmr: 'xmr', monero: 'xmr', bench: 'bench', benchmarks: 'bench', logs: 'logs', set: 'set', settings: 'set', help: 'help' };
-export const SCREEN_DEFAULT_SCENARIO = { xmr: 'building' };
+const SCREEN_ALIAS = { rig: 'rig', dash: 'dash', dashboard: 'dash', quai: 'quai', xmr: 'xmr', monero: 'xmr', bench: 'bench', benchmarks: 'bench', logs: 'logs', set: 'set', settings: 'set', help: 'help' };
+export const SCREEN_DEFAULT_SCENARIO = { xmr: 'building', rig: 'rig' };
 
 const GROUPS = [
   ['Start here', [
@@ -25,6 +28,12 @@ const GROUPS = [
     ['hartii-hub run <quai|monero> [--seconds N] [--yes]', 'headless: start one engine, print its events, stop after N seconds'],
     ['hartii-hub status [--json]', 'one-shot state of both engines'],
   ]],
+  ['Dual rig (discrete GPU -> Quai KawPoW, CPU -> Monero; docs/dual-rig.md)', [
+    ['hartii-hub rig detect [--json]', 'hardware report and eligibility (no downloads, read-only queries)'],
+    ['hartii-hub rig plan [--json]', 'the resource plan: threads, RAM, GPU limits, engines, expected margin'],
+    ['hartii-hub rig start [--seconds N] [--force] [--yes]', 'start GPU front + GPU miner + CPU engine with the plan (Quai dry run by default)'],
+    ['hartii-hub rig stop', 'stop a running rig: kills only the pids recorded in rig.json'],
+  ]],
   ['Setup and safety', [
     ['hartii-hub doctor', 'check Node, config, and where the engines were found'],
     ['hartii-hub config [path|show]', 'where the config lives, or print it (addresses masked)'],
@@ -33,14 +42,82 @@ const GROUPS = [
 ];
 const HELP = () => [`hartii-hub ${VERSION}: one terminal for the Hartii miners (Quai + Monero). Zero dependencies, Node 20+.`, '',
   ...GROUPS.flatMap(([g, cmds]) => [g, ...cmds.map(([c, d]) => `  ${c.padEnd(56)}  ${d}`), '']),
-  'Flags: --config <file>  --no-color  --ascii  --version',
+  'Flags: --config <file>  --no-color  --ascii  --version  --hw-fixture <file> (tests: use a recorded hardware report)',
   'Env:   HARTII_HUB_HOME, HARTII_MINER_CLI, HARTII_RANDOMX_CLI, NO_COLOR, HARTII_HUB_COLOR=16|256|truecolor|none, HARTII_HUB_ASCII=1',
   '', 'Examples', '  hartii-hub --demo', '  hartii-hub --snapshot dash', '  hartii-hub run monero --seconds 60   # needs a wallet in the config', ''].join('\n');
 
 export class UsageError extends Error {}
 
+const detectFor = (args) => (args['hw-fixture'] ? async () => JSON.parse(readFileSync(args['hw-fixture'], 'utf8')) : realDetect);
+
+export function renderDetect(hw, el) {
+  const L = [];
+  L.push(`CPU    ${hw.cpu.model}  ${hw.cpu.physical ?? '?'} cores / ${hw.cpu.logical ?? '?'} threads, L3 ${hw.cpu.l3MB ?? '?'} MB${hw.cpu.hybrid ? ', hybrid (P+E cores, split unknown)' : ''}`);
+  L.push(`RAM    ${(hw.ramFreeMB / 1024).toFixed(1)} GB free of ${(hw.ramTotalMB / 1024).toFixed(1)} GB`);
+  for (const g of hw.gpus) L.push(`GPU    ${g.name}  [${g.kind}]  VRAM ${g.vramMB ? `${(g.vramMB / 1024).toFixed(0)} GB (${g.vramSource})` : 'unknown'}${g.tempC != null ? `  ${g.tempC} C` : ''}${g.powerLimitW ? `  limit ${g.powerLimitW} W` : ''}`);
+  if (!hw.gpus.length) L.push('GPU    none found');
+  L.push(`POWER  ${hw.power.source}${hw.power.percent != null ? ` (${hw.power.percent}%)` : ''}${hw.power.hasBattery ? ', battery present' : ''}`);
+  L.push('TEMPS  GPU via nvidia-smi when present; CPU temperature: ' + (hw.platform === 'linux' ? 'read from sysfs where available' : 'not readable by a plain process on this OS'));
+  for (const n of hw.notes || []) L.push(`NOTE   ${n}`);
+  L.push('', el.eligible ? `ELIGIBLE  dual rig: ${el.gpu.name} -> Quai KawPoW, CPU -> Monero RandomX` : `NOT ELIGIBLE for the dual rig. Available mode: ${el.mode}`);
+  for (const r of el.reasons) L.push(`  - ${r}`);
+  for (const w of el.warnings) L.push(`  ! ${w}`);
+  return L.join('\n');
+}
+export function renderPlan(plan) {
+  const L = [`CPU     ${plan.cpu.engine}: ${plan.cpu.threads} threads (recommended ${plan.cpu.safeThreads}), RandomX full mode, needs about ${(plan.cpu.ramNeededMB / 1024).toFixed(1)} GB RAM, ${plan.cpu.priority} priority`,
+    `GPU     ${plan.gpu.name ?? 'none'}: ${plan.gpu.front.engine} ${plan.gpu.front.lane} lane :${plan.gpu.front.port} (${plan.gpu.front.mode}), power limit ${plan.gpu.powerLimitW ?? 'n/a'} W (${plan.gpu.powerLimitPct}% of board, set it with your vendor tool), target ${plan.gpu.tempTargetC} C, cutoff ${plan.gpu.cutoffC} C`,
+    `MINER   ${plan.gpu.miner ?? 'none set: connect your KawPoW miner to stratum+tcp://127.0.0.1:' + plan.gpu.front.port + ' (user <quai address>.gpu1)'}`,
+    `QUAI    ${plan.quaiDryRun ? 'DRY RUN: nothing is submitted (turn off on the Quai screen or rig config)' : 'LIVE: shares are submitted'}`,
+    `MONEY   ${plan.economics.verdict}`];
+  for (const n of plan.notes) L.push(`NOTE    ${n}`);
+  return L.join('\n');
+}
+
+async function rigCmd(args) {
+  const sub = args._[1];
+  const { hub, config, file } = loadHub(args);
+  if (sub === 'stop') return rigStop(hub);
+  if (!['detect', 'plan', 'start'].includes(sub)) throw new UsageError('usage: hartii-hub rig <detect|plan|start|stop>');
+  const hw = await detectFor(args)();
+  const el = evaluateEligibility(hw, config);
+  if (sub === 'detect') { out(args.json ? JSON.stringify({ hardware: hw, eligibility: el }, null, 1) : renderDetect(hw, el)); return el.eligible ? 0 : 1; }
+  const plan = planRig(hw, config);
+  if (sub === 'plan') { out(args.json ? JSON.stringify({ plan, eligibility: el }, null, 1) : `${renderPlan(plan)}\n\n${el.eligible ? 'ELIGIBLE for the dual rig.' : `NOT ELIGIBLE: ${el.reasons.join(' ')}`}`); return 0; }
+  // start
+  installExitHandlers();
+  hub.start({ detect: false });
+  const rig = hub.getRig({ detect: async () => hw, stateFile: join(hubHome(), 'rig.json') });
+  for (const e of [...Object.values(hub.engines), rig.xmrig, rig.gpuMiner]) e.on('event', (x) => out(`${clockStr(x.t)} ${x.src.padEnd(8)} ${x.text}`));
+  rig.on('decision', (d) => { if (d.kind !== 'engine') out(`${clockStr(d.t)} rig      ${d.text}`); });
+  const r = await rig.start({ force: !!args.force });
+  if (!r.ok) { process.stderr.write(`hartii-hub: ${r.reason}\n`); await hub.close(); return 2; }
+  out(renderPlan(rig.plan));
+  const timer = setInterval(() => rig.tick().catch(() => {}), 1000);
+  if (args['crash-test']) setTimeout(() => { throw new Error('crash test'); }, 600);
+  const secs = Number(args.seconds) || 0;
+  await new Promise((resolve) => { if (secs) setTimeout(resolve, secs * 1000); });
+  clearInterval(timer);
+  await hub.close(); killAllSync();
+  return 0;
+}
+
+/** Kill ONLY what rig start recorded in rig.json: its children by pid, then the hub that owns them. Refuses if that hub is already gone (a recorded pid may have been reused). */
+function rigStop() {
+  const f = join(hubHome(), 'rig.json');
+  if (!existsSync(f)) { out('no rig is running (no rig.json).'); return 0; }
+  let st; try { st = JSON.parse(readFileSync(f, 'utf8')); } catch { out(`unreadable ${f}: remove it by hand.`); return 1; }
+  const alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } };
+  if (!alive(st.hubPid)) { process.stderr.write(`hartii-hub: the rig process (pid ${st.hubPid}) is not running. Not killing the recorded pids (${st.pids.join(', ')}): they may have been reused. Remove ${f} once you checked.\n`); return 1; }
+  for (const p of st.pids) if (alive(p)) killPidTreeSync(p);
+  killPidTreeSync(st.hubPid);
+  try { unlinkSync(f); } catch { /* already gone */ }
+  out(`rig stopped: killed pids ${[...st.pids, st.hubPid].join(', ')} (only those recorded by rig start).`);
+  return 0;
+}
+
 export function parseArgs(argv) {
-  const a = { _: [] }, flags = new Set(['demo', 'json', 'yes', 'no-color', 'ascii', 'version', 'help', 'h', 'crash-test']);
+  const a = { _: [] }, flags = new Set(['force', 'demo', 'json', 'yes', 'no-color', 'ascii', 'version', 'help', 'h', 'crash-test']);
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
     if (t === '?' || t === '-h') { a.help = true; continue; }
@@ -64,7 +141,7 @@ function loadHub(args) {
 async function snapshot(args) {
   await loadScreens();
   const want = String(args.snapshot);
-  const names = want === 'all' ? ['dash', 'quai', 'xmr', 'bench', 'logs', 'set', 'help'] : [SCREEN_ALIAS[want]];
+  const names = want === 'all' ? ['dash', 'quai', 'xmr', 'bench', 'logs', 'set', 'help', 'rig'] : [SCREEN_ALIAS[want]];
   if (!names[0]) throw new UsageError(`unknown screen "${want}". Use one of: dash, quai, monero, bench, logs, settings, help, all`);
   const w = Number(args.width) || 120, h = Number(args.height) || 36;
   const text = (await Promise.all(names.map((n) => renderSnapshot({ tab: n, scenario: args.scenario || SCREEN_DEFAULT_SCENARIO[n] || 'mining' }, { w, h, ascii: !!args.ascii })))).join('\n');
@@ -160,7 +237,8 @@ export async function main(argv) {
     if (cmd === 'config') return configCmd(args);
     if (cmd === 'status') { await oneShot(args); return 0; }
     if (cmd === 'run') return await runHeadless(args);
-    if (cmd) { const n = near(cmd, ['help', 'run', 'status', 'doctor', 'config']); throw new UsageError(`Unknown command "${cmd}".${n.length ? ` Did you mean: ${n.join(', ')}?` : ''} Run \`hartii-hub help\` for every command.`); }
+    if (cmd === 'rig') return await rigCmd(args);
+    if (cmd) { const n = near(cmd, ['help', 'run', 'status', 'doctor', 'config', 'rig']); throw new UsageError(`Unknown command "${cmd}".${n.length ? ` Did you mean: ${n.join(', ')}?` : ''} Run \`hartii-hub help\` for every command.`); }
     if (!process.stdout.isTTY || !process.stdin.isTTY) { if (args.demo) { await loadScreens(); out(renderText({ v: demoView(), tab: 'dash', ui: await_ui() }, 120, 36)); return 0; } await oneShot(args); return 0; }
     await tui(args); return 0;
   } catch (e) {

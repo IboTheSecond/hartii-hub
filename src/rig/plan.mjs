@@ -1,0 +1,29 @@
+// The resource plan: pure maths from the hardware report and the config. Figures: RandomX memory from the hartii-randomx README (2080 MiB dataset)
+// and the RandomX spec (256 MiB cache, 2 MiB scratchpad per thread); the L3/2 rule is the RandomX rule of thumb. See docs/dual-rig.md.
+export const randomxRamNeededMB = (threads) => 2080 + 256 + 2 * threads + 512;
+
+export function planRig(hw, cfg, { gpuUsdPerDay = null, cpuKhs = null, usdPerKwh } = {}) {
+  const r = cfg.rig, notes = [];
+  const phys = hw.cpu.physical || hw.cpu.logical || 2;
+  const safe = Math.max(1, Math.min(phys - 1, hw.cpu.l3MB ? Math.floor(hw.cpu.l3MB / 2) : Infinity));
+  const threads = r.cpuThreads > 0 ? r.cpuThreads : safe;
+  if (threads > safe) notes.push(`cpuThreads ${threads} is above the recommended ${safe} (cores - 1, L3 / 2): expect throttling and a sluggish PC.`);
+  if (hw.cpu.hybrid) notes.push('hybrid CPU (P + E cores): the split is not readable here and affinity cannot be set from Node, so the OS schedules threads; the L3 cap already limits them.');
+  const gpu = hw.gpus.filter((g) => g.kind === 'discrete').sort((a, b) => (b.vramMB || 0) - (a.vramMB || 0))[0] || null;
+  const powerLimitW = gpu?.powerLimitW ? Math.round(gpu.powerLimitW * r.gpuPowerLimitPct / 100) : null;
+  const price = usdPerKwh ?? r.usdPerKwh;
+  const watts = (powerLimitW ?? null) == null ? null : powerLimitW + r.cpuWatts;
+  let economics;
+  if (gpuUsdPerDay == null || cpuKhs == null || watts == null) economics = { revenueUsdPerDay: null, powerUsdPerDay: null, netUsdPerDay: null, usdPerKwh: price, verdict: 'n/a: needs the GPU revenue from hartii-miner profit, a CPU hashrate and a GPU power limit (run the rig, or set them by hand)' };
+  else {
+    const revenue = gpuUsdPerDay + cpuKhs * r.xmrUsdPerKhDay, power = (watts * 24 / 1000) * price, net = revenue - power;
+    economics = { revenueUsdPerDay: revenue, powerUsdPerDay: power, netUsdPerDay: net, usdPerKwh: price,
+      verdict: net < 0 ? `not profitable at ${price} USD/kWh: loses ${(-net).toFixed(2)} USD/day before platform power (assumes ${r.cpuWatts} W CPU, GPU at its power limit)` : `profitable on paper at ${price} USD/kWh: +${net.toFixed(2)} USD/day before platform power` };
+  }
+  return {
+    cpu: { engine: r.cpuEngine, threads, safeThreads: safe, ramNeededMB: randomxRamNeededMB(threads), priority: 'below-normal', mode: 'full' },
+    gpu: { name: gpu?.name ?? null, vramMB: gpu?.vramMB ?? null, powerLimitW, powerLimitPct: r.gpuPowerLimitPct, tempTargetC: 70, cutoffC: r.gpuMaxC,
+      front: { engine: 'hartii-miner', lane: 'KawPoW', port: cfg.quai.kawpowPort || 3335, mode: cfg.quai.mode }, miner: r.gpuMiner.path || null },
+    quaiDryRun: cfg.quai.dryRun, economics, notes,
+  };
+}

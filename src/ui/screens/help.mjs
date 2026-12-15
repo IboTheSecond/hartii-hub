@@ -2,7 +2,7 @@
 import { S, card, clearRow, trunc } from '../common.mjs';
 
 const KEYS = [
-  ['tab / shift+tab', 'next / previous screen'], ['1-7', 'jump to a screen'], ['\u2190 \u2192', 'switch screen (or adjust a value when one is selected)'], ['\u2191 \u2193', 'select / scroll'],
+  ['tab / shift+tab', 'next / previous screen'], ['1-8', 'jump to a screen (8 = RIG)'], ['\u2190 \u2192', 'switch screen (or adjust a value when one is selected)'], ['\u2191 \u2193', 'select / scroll'],
   ['enter', 'edit the selected field (text), toggle or cycle (bool, enum)'], ['esc', 'cancel an edit or close a prompt'], ['s', 'start / stop the engine of the current screen'],
   ['q', 'quit (asks first if something is running; everything is stopped)'], ['ctrl+c', 'quit right now; every child process is killed'],
 ];

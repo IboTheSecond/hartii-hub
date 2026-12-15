@@ -5,7 +5,13 @@ import { join } from 'node:path';
 import { QuaiEngine } from './engines/quai.mjs';
 import { MoneroEngine } from './engines/monero.mjs';
 import { evaluateGuard } from './guard.mjs';
-import { SysSampler, detectLaptop, cpuModel } from './sysinfo.mjs';
+import { SysSampler, cpuModel } from './sysinfo.mjs';
+import { realDetect, evaluateEligibility } from './rig/detect.mjs';
+import { planRig } from './rig/plan.mjs';
+import { Rig } from './rig/rig.mjs';
+import { makeCandidateFetcher } from './rig/candidates.mjs';
+import { runCollect } from './proc.mjs';
+import { parseNvidiaSmi, NVIDIA_SMI_ARGS } from './rig/detect.mjs';
 import { sha256dProbe, loadBench, addBench } from './bench.mjs';
 import { tilde } from './format.mjs';
 import { hubHome, saveConfig, FIELDS, checkField, setPath, getPath } from './config.mjs';
@@ -16,7 +22,7 @@ const push = (a, v, n) => { a.push(v); if (a.length > n) a.splice(0, a.length - 
 export class Hub extends EventEmitter {
   constructor({ config, configFile, now = () => Date.now(), env = process.env } = {}) {
     super();
-    Object.assign(this, { config, configFile, now, env, logs: [], events: [], hist: { cpu: [], mem: [], quai: [], monero: [] }, sys: { cpuPct: 0, memFree: 0, memTotal: 0, memUsedPct: 0, tempC: null, cores: 0 }, laptop: 'unknown', tools: {}, benchRunning: null, timer: null, closing: false });
+    Object.assign(this, { config, configFile, now, env, logs: [], events: [], hist: { cpu: [], mem: [], quai: [], monero: [], gpu: [] }, hw: null, rig: null, sys: { cpuPct: 0, memFree: 0, memTotal: 0, memUsedPct: 0, tempC: null, cores: 0 }, laptop: 'unknown', tools: {}, benchRunning: null, timer: null, closing: false });
     this.sampler = new SysSampler();
     this.benchFile = join(hubHome(env), 'bench.json');
     this.benchHistory = loadBench(this.benchFile);
@@ -33,7 +39,7 @@ export class Hub extends EventEmitter {
   note(text, level = 'info') { const ev = { t: this.now(), src: 'hub', level, text }; this.#addEvent(ev); this.#addLog(ev); }
 
   start({ detect = true } = {}) {
-    if (detect) detectLaptop().then((l) => { this.laptop = l; this.emit('change'); }).catch(() => {});
+    if (detect) this.detectRig().catch(() => {});
     this.sampleOnce();
     this.timer = setInterval(() => this.sampleOnce(), 1000); this.timer.unref?.();
   }
@@ -43,8 +49,27 @@ export class Hub extends EventEmitter {
     await this.engines.quai.poll().catch(() => {});
     const q = this.engines.quai.view(), m = this.engines.monero.view();
     push(this.hist.quai, q.data?.fresh ? q.data.hashrate.total : 0, HIST);
-    push(this.hist.monero, m.running ? m.hashrate : 0, HIST);
+    const rv = this.rig?.running ? this.rig.view().roles : null;
+    push(this.hist.monero, rv ? (rv.cpu.hashrate || 0) : m.running ? m.hashrate : 0, HIST);
+    push(this.hist.gpu, rv?.gpu?.hashrate || 0, HIST);
     this.emit('change');
+  }
+
+  /** One hardware query (PowerShell CIM on Windows): feeds the laptop guard and the RIG screen. */
+  async detectRig() {
+    this.hw = await realDetect();
+    this.laptop = this.hw.power.hasBattery === true ? 'laptop' : this.hw.power.hasBattery === false ? 'desktop' : 'unknown';
+    this.emit('change'); return this.hw;
+  }
+  /** The rig orchestrator (lazy). Sensors are real; tests and the CLI can inject their own. */
+  getRig(opts = {}) {
+    if (!this.rig) {
+      this.rig = new Rig({ hub: this, detect: opts.detect || (async () => this.hw || (await this.detectRig())), fetchCandidates: opts.fetchCandidates || makeCandidateFetcher(this, () => this.rig),
+        readPower: opts.readPower || (async () => (await realDetect()).power), stateFile: opts.stateFile ?? join(hubHome(this.env), 'rig.json'), readGpuTemp: opts.readGpuTemp || (async () => {
+          const r = await runCollect('nvidia-smi', NVIDIA_SMI_ARGS, { timeoutMs: 4000 }); return r.code === 0 ? parseNvidiaSmi(r.stdout)[0]?.tempC ?? null : null; }), readCpuTemp: opts.readCpuTemp || (async () => this.sys.tempC), ...(opts.timing || {}) });
+      this.rig.on('change', () => this.emit('change'));
+    }
+    return this.rig;
   }
 
   runningSummary() {
@@ -52,6 +77,7 @@ export class Hub extends EventEmitter {
     const list = [];
     if (q.running) list.push('Quai miner'); if (m.running) list.push('Monero miner');
     if (this.benchRunning) list.push(`benchmark (${this.benchRunning})`);
+    if (this.rig?.running) list.push('Dual rig (GPU miner + front + CPU)');
     return list;
   }
   guardFor(id) {
@@ -122,16 +148,23 @@ export class Hub extends EventEmitter {
   }
   toggleField(path) { const v = getPath(this.config, path); return this.setField(path, String(!v)); }
 
+  #rigView() {
+    if (this.rig) return this.rig.view();
+    const elig = this.hw ? evaluateEligibility(this.hw, this.config) : null;
+    return { state: 'idle', hw: this.hw, eligibility: elig, plan: this.hw ? planRig(this.hw, this.config) : null, decisions: [], candidates: [], switcher: { current: null, pending: null, log: [] }, pauses: {}, gaveUp: [], roles: { front: this.engines.quai.view(), cpu: this.engines.monero.view(), gpu: null } };
+  }
+
   #path(e) { try { const p = e.cli(); return p ? tilde(p) : null; } catch { return null; } }
 
   view() {
     const q = this.engines.quai.view(), m = this.engines.monero.view();
     return { now: this.now(), demo: false, cfg: this.config, quai: q, monero: m, sys: this.sys, laptop: this.laptop, cpuModel: cpuModel(), hist: this.hist, events: this.events, logs: this.logs, tools: { ...this.tools },
-      bench: { running: this.benchRunning, history: this.benchHistory }, running: this.runningSummary(),
+      bench: { running: this.benchRunning, history: this.benchHistory }, running: this.runningSummary(), rig: this.#rigView(),
       paths: { quai: this.#path(this.engines.quai), monero: this.#path(this.engines.monero) } };
   }
   async close() {
     this.closing = true; clearInterval(this.timer);
+    if (this.rig?.running) await this.rig.stop().catch(() => {});
     await this.stopAll();
   }
 }

@@ -1,0 +1,4 @@
+Average speed (30s): 30.12 Mh/s
+GPU 0: Share accepted (45 ms)
+Device 0: GeForce RTX 4070 Temp: 62C Power: 148W
+GPU 0: Share rejected: stale

@@ -1,0 +1,1 @@
+{"gpus":[{"Name":"NVIDIA GeForce RTX 4070","AdapterCompatibility":"NVIDIA","AdapterRAM":4293918720,"PNPDeviceID":"PCI\\VEN_10DE\u0026DEV_2786\u0026SUBSYS_00000000\u0026REV_A1\\4\u00260","DriverVersion":"32.0.15.6614"}],"cpus":[{"Name":"AMD Ryzen 7 5700X 8-Core Processor","NumberOfCores":8,"NumberOfLogicalProcessors":16,"L3CacheSize":32768,"L2CacheSize":4096}],"battery":[]}

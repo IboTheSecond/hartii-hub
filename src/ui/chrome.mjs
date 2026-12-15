@@ -4,8 +4,9 @@ import { drawCamel, CAMEL_W } from '../widgets.mjs';
 import { fmtHash, fmtDur, trunc, clockStr } from '../format.mjs';
 import { stateBadge } from './common.mjs';
 
-export const TABS = [['dash', 'DASH'], ['quai', 'QUAI'], ['xmr', 'MONERO'], ['bench', 'BENCH'], ['logs', 'LOGS'], ['set', 'SETTINGS'], ['help', 'HELP']];
-export const VERSION = '0.1.0';
+export const TABS = [['dash', 'DASH'], ['quai', 'QUAI'], ['xmr', 'MONERO'], ['bench', 'BENCH'], ['logs', 'LOGS'], ['set', 'SETTINGS'], ['help', 'HELP'], ['rig', 'RIG']];
+import { readFileSync } from 'node:fs';
+export const VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
 export function layoutFor(w, h) {
   const tall = h >= 30;
@@ -50,8 +51,8 @@ export function drawTabs(ctx, L) {
     x = s.text(x, L.tabY, `${label} `, on ? S.selected : S.muted);
     x += 1;
   });
-  const hint = 'tab/\u2190\u2192 switch  1-7 jump  q quit';
-  if (w - x > hint.length + 2) s.text(w - hint.length - 1, L.tabY, ctx.g.ascii ? 'tab/arrows switch  1-7 jump  q quit' : hint, S.faint);
+  const hint = 'tab/\u2190\u2192 switch  1-8 jump  q quit';
+  if (w - x > hint.length + 2) s.text(w - hint.length - 1, L.tabY, ctx.g.ascii ? 'tab/arrows switch  1-8 jump  q quit' : hint, S.faint);
 }
 
 export function drawStatus(ctx, L) {

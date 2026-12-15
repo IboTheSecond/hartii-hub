@@ -59,7 +59,7 @@ export class App {
     const go = (d) => { this.tab = order[(order.indexOf(this.tab) + d + order.length) % order.length]; };
     if (k.name === 'tab') return go(1);
     if (k.name === 'shift-tab') return go(-1);
-    if (k.name === 'char' && /^[1-7]$/.test(k.ch)) { this.tab = order[Number(k.ch) - 1]; return; }
+    if (k.name === 'char' && /^[1-8]$/.test(k.ch)) { this.tab = order[Number(k.ch) - 1]; return; }
     const scr = SCREENS[this.tab];
     if (scr?.key?.(k, this.ctx(), this.act)) return;
     if (k.name === 'right') go(1); else if (k.name === 'left') go(-1);
@@ -123,6 +123,18 @@ export class App {
         if (p.guard.level === 'warn') self.ui.modal = { type: 'confirm', title: 'Resource guard', lines: [...p.guard.messages.flatMap((m) => wrap(m, 70)), '', 'Start anyway?'], footer: 'y start   n cancel', onYes: go };
         else await go();
       },
+      async toggleRig() {
+        if (demoBlock()) return;
+        const rig = self.hub.getRig(); await (rig.hw ? null : rig.init());
+        if (rig.running) { await rig.stop(); self.act.toast('rig stopped', 'good'); return; }
+        rig.refresh();
+        const el = rig.elig;
+        if (!el.eligible || !el.canStartNow) { self.ui.modal = { type: 'confirm', title: 'Dual rig is not available here', lines: [...[...el.reasons, ...el.warnings].flatMap((m) => wrap(m, 70)), '', 'Start anyway (force)?'], footer: 'y force   n cancel', onYes: async () => { const r = await rig.start({ force: true }); self.act.toast(r.ok ? 'rig starting (forced)' : r.reason, r.ok ? 'warn' : 'error', 7000); } }; return; }
+        const go = async () => { const r = await rig.start(); self.act.toast(r.ok ? 'rig starting' : r.reason, r.ok ? 'good' : 'error', 7000); };
+        const lines = [`CPU: ${rig.plan.cpu.threads} threads (${rig.cfg.rig.cpuEngine}), GPU: ${rig.plan.gpu.name} via hartii-miner KawPoW :${rig.plan.gpu.front.port}`, rig.cfg.quai.dryRun ? 'Quai DRY RUN is on: GPU shares will not be submitted.' : 'Quai is LIVE: shares are submitted.', rig.plan.economics.verdict, '', 'Start the rig?'];
+        self.ui.modal = { type: 'confirm', title: 'Start dual rig', lines: lines.flatMap((m) => (m ? wrap(m, 70) : [''])), footer: 'y start   n cancel', onYes: go };
+      },
+      async redetect() { if (demoBlock()) return; await self.hub.detectRig(); self.hub.rig?.refresh(); self.act.toast('hardware re-detected', 'good'); },
       async tool(engine, name) { if (demoBlock()) return; const r = await self.hub.runTool(engine, name); self.act.toast(`${engine} ${name}: ${r.ok ? 'done' : r.error || r.reason || 'failed'}`, r.ok ? 'good' : 'warn'); },
       async bench(kind) { if (demoBlock()) return; self.act.toast(`benchmark ${kind} started`, 'info'); const r = await self.hub.runBench(kind); self.act.toast(r.ok ? `benchmark ${kind} done` : r.reason || 'benchmark failed', r.ok ? 'good' : 'warn'); },
     };

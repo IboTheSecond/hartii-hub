@@ -1,5 +1,7 @@
 # hartii-hub
 
+**0.2.0 adds the dual rig**: a discrete GPU mines Quai (KawPoW), the CPU mines Monero (RandomX), orchestrated with a resource plan, guards and a GPU profit switcher. Read [docs/dual-rig.md](docs/dual-rig.md) first: it says plainly where this is and is not profitable.
+
 One terminal for the Hartii miners: the **Quai** miner ([hartii-miner](../hartii-miner-oss)) and the **Monero** miner ([hartii-randomx](../hartii-randomx)), in one cypherpunk screen with a hint of camel. MIT, zero dependencies, Node 20+. Windows Terminal, PowerShell and Linux.
 
 The hub does not copy the engines. It drives their own CLIs as child processes, reads the `status.json` and status endpoint hartii-miner already writes, and parses what hartii-randomx prints.
@@ -25,6 +27,7 @@ Text captures at 120x36, rendered by `hartii-hub --snapshot <screen>` from demo 
 | 5 | Logs: filter, scroll, pause | [logs](docs/screens/logs.txt) |
 | 6 | Settings: every config field, validated, saved on change | [settings](docs/screens/settings.txt) |
 | 7 | Help | [help](docs/screens/help.txt) |
+| 8 | RIG: GPU and CPU side by side, eligibility and plan, earnings, decision log | [rig](docs/screens/rig.txt), [laptop, not eligible](docs/screens/rig-laptop.txt) |
 
 Keys: `tab`/`shift+tab`/`1-7` switch screens; arrows move or adjust (left/right switch screens when nothing is adjustable); `enter` edits; `s` start/stop; `q` quits (asks first when something runs); `ctrl+c` quits at once. Everything the hub started is killed on quit, Ctrl+C, SIGTERM and crashes (whole process tree, `taskkill /T` on Windows).
 
@@ -44,6 +47,17 @@ Colour: truecolor, 256, 16, or none. `NO_COLOR`, non-TTY and `TERM=dumb` give no
 - **Resource guard:** asks before the Quai CPU lane and Monero full mode run together, when threads leave fewer than 2 cores free, when full mode starts with under ~2.8 GB free RAM, or when the Quai pool binds beyond loopback without an allow list. Default Monero threads = cores minus 2. Laptop detection is best effort (battery present); "unknown" is treated as a possible laptop.
 - Benchmarks: the SHA-256d probe is the hub's own 1.5 s `node:crypto` yardstick, not hartii-miner's engine. A CPU is a toy for both coins.
 
+## Dual rig (0.2.0)
+
+```
+hartii-hub rig detect [--json]     # hardware report + eligibility (exit 1 if not dual-capable)
+hartii-hub rig plan [--json]       # threads = min(cores-1, L3/2), RAM, GPU limits, engines, honest money line
+hartii-hub rig start [--seconds N] [--force]   # Quai front + GPU miner + CPU engine, Quai dry run by default
+hartii-hub rig stop                # kills only the pids recorded in ~/.hartii-hub/rig.json
+```
+
+Our own engines (hartii-randomx for the CPU, hartii-miner as the Quai front) need no downloads. There is no GPU hasher of ours: the GPU always needs a KawPoW miner you install yourself, and you may also use XMRig for the CPU. The hub never downloads or bundles binaries; you set the path (Settings, section Rig), it checks the file exists, shows the version and labels it "external, user-installed". Guards: pause on battery, GPU/CPU temperature cutoffs with a cool-down, crash restart with backoff (gives up after repeated crashes), below-normal priority.
+
 ## Config
 
 `~/.hartii-hub/config.json` (override with `HARTII_HUB_HOME` or `--config`). Defaults contain no wallets and no personal paths. `hartii-hub config show` prints it with addresses masked.
@@ -58,4 +72,4 @@ Colour: truecolor, 256, 16, or none. `NO_COLOR`, non-TTY and `TERM=dumb` give no
 
 ## Not wired yet
 
-See the report in the commit history of this repo's first release: auto-reconnect for hartii-randomx (the engine exits when the pool drops), Quai pool-mode status page live-tested only against fakes, on-disk log persistence, mouse input, macOS thermals.
+Dual rig: no GPU hasher of our own; XMRig and GPU-miner parsers were built from their documentation and fixtures, not from real binaries; no pause-on-user-activity; no CPU temperature on Windows; the switcher has live data for Quai KawPoW only (other coins are numbers you enter). Earlier: see the report in the commit history of this repo's first release: auto-reconnect for hartii-randomx (the engine exits when the pool drops), Quai pool-mode status page live-tested only against fakes, on-disk log persistence, mouse input, macOS thermals.

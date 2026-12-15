@@ -1,0 +1,36 @@
+───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.2.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
+  ▀▀ ▀▀    ▀▀ ▀▀     QUAI ○ STOPPED    XMR ○ STOPPED                                                   cpu 7%  ram 48%
+  1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP   8 RIG           tab/←→ switch  1-8 jump  q quit
+╭─ GPU  ->  Quai KawPoW ───────────────────────────────────╮╭─ CPU  ->  Monero RandomX ────────────────────────────────╮
+│·no discrete GPU                                          ││·12th Gen Intel(R) Core(TM) i7-1255U  10c/12t  L3 12 MB   │
+│ front ○ STOPPED hartii-miner :3335 DRY RUN               ││ engine ○ STOPPED hartii-randomx (ours, no download)      │
+│·miner none set: point yours at stratum+tcp://127.0.0.1:… ││·threads 6/12  cores-1, L3/2  below-normal prio           │
+│ 0 H/s                                                    ││ 0.00 H/s                                                 │
+│·temp   n/a                                               ││·cpu     ███▏░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 7% │
+│ power  n/a                                               ││ temp   n/a: Windows does not expose CPU temperature to a │
+│·shares 0 ok  0 rej   front: 0 accepted                   ││·ram     ██████████████████████ needs 2.8 GB, 2.2 GB free │
+│                                                          ││ shares 0 ok  0 rej   own engine: ~100 H/s class          │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│ ························································ ││ ························································ │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+╭─ ELIGIBILITY AND PLAN ─────────── rig plan / rig detect ─╮╭─ EARNINGS  (engines' own numbers) ───────────────────────╮
+│·▲ NOT ELIGIBLE for dual: mode none                       ││·QUAI   n/a until the GPU miner connects and hashes       │
+│   no discrete GPU (found: Intel(R) Iris(R) Xe Graphics)… ││ GPU    no candidate priced yet (needs the measured MH/s) │
+│·  only 2.2 GB RAM free; RandomX full mode needs at leas… ││·XMR    n/a: CPU engine not hashing                       │
+│ CPU 6 threads, needs 2.8 GB RAM; GPU limit n/a W, targe… ││        power price 0.12 USD/kWh. See docs/dual-rig.md s… │
+│·economics: n/a: needs the GPU revenue from hartii-miner… ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                          ││                                                          │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+╭─ DECISION LOG  (plan, guards, restarts, GPU switching) ─────────────────────────────── GPU switching: no candidates ─╮
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                                                                                      │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                                                                                      │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                                                                                      │
+│·18:04:07  plan     detected: Iris Xe only, 2.2 GB RAM free: dual rig not available, single-engine mode would be cpu… │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ○ nothing running. Start an engine from its tab (s). Dry run is on by default for Quai.
+ s start rig  d re-detect hardware  6 settings (engine paths, price)                                            q quit

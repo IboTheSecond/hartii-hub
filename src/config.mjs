@@ -19,6 +19,10 @@ export function defaultConfig({ cores = cpus().length, env = process.env } = {})
     quai: { mode: 'solo', address: '', poolAddress: '', dryRun: true, cpuThreads: 0, host: '127.0.0.1', allow: [], home: '', statusPort: 3380, hathor: true, scrypt: true, kawpow: true },
     monero: { wallet: '', pool: 'pool.supportxmr.com:3333', threads: defaultThreads(cores), mode: 'full', minutes: 0, diff: '', tls: false },
     ui: { color: 'auto', ascii: false, motion: true, guard: true },
+    // dual rig: discrete GPU -> Quai KawPoW, CPU -> Monero. See docs/dual-rig.md
+    rig: { cpuEngine: 'hartii-randomx', cpuThreads: 0, minVramMB: 6144, minFreeRamMB: 8192, gpuVramMB: 0, gpuMaxC: 83, cpuMaxC: 90, gpuPowerLimitPct: 70, pauseOnBattery: true, usdPerKwh: 0.12, cpuWatts: 65, xmrUsdPerKhDay: 0.0235,
+      xmrig: { path: '', httpPort: 18080, token: '' }, gpuMiner: { path: '', args: ['-a', 'kawpow', '-o', '{pool}', '-u', '{user}', '-p', 'x'] }, gpuCandidates: [],
+      switch: { hysteresisPct: 10, minMinutes: 30 }, restart: { baseMs: 5000, maxMs: 300000, maxInWindow: 5, windowMs: 600000 } },
   };
 }
 
@@ -77,6 +81,12 @@ export const FIELDS = [
   { path: 'paths.node', group: 'Paths', label: 'Node binary', type: 'text', help: 'Empty = the node running the hub.' },
   { path: 'paths.quaiCli', group: 'Paths', label: 'hartii-miner cli.mjs', type: 'text', help: 'Empty = auto (HARTII_MINER_CLI, then a sibling checkout).' },
   { path: 'paths.randomxCli', group: 'Paths', label: 'hartii-randomx cli.mjs', type: 'text', help: 'Empty = auto (HARTII_RANDOMX_CLI, then a sibling checkout).' },
+  { path: 'rig.cpuEngine', group: 'Rig', label: 'CPU engine', type: 'enum', values: ['hartii-randomx', 'xmrig'], help: 'hartii-randomx: ours, no download, about 100 H/s. xmrig: external, you install it, native speed.' },
+  { path: 'rig.cpuThreads', group: 'Rig', label: 'CPU threads (0 = plan)', type: 'int', validate: validateInt(0, 256), help: '0 = min(physical cores - 1, L3 MB / 2).' },
+  { path: 'rig.usdPerKwh', group: 'Rig', label: 'Electricity USD/kWh', type: 'text', validate: (v) => (Number(v) >= 0 && Number(v) < 5 ? ok() : bad('a price like 0.12')), help: 'Used for the plan economics and the GPU profit switcher.' },
+  { path: 'rig.pauseOnBattery', group: 'Rig', label: 'Pause on battery', type: 'bool', help: 'Stop the rig when the PC runs on battery.' },
+  { path: 'rig.xmrig.path', group: 'Rig', label: 'XMRig executable', type: 'text', help: 'Path to an XMRig you installed yourself. The hub never downloads one.' },
+  { path: 'rig.gpuMiner.path', group: 'Rig', label: 'KawPoW GPU miner', type: 'text', help: 'Path to T-Rex, lolMiner, kawpowminer ... you installed yourself.' },
   { path: 'ui.color', group: 'Look', label: 'Colour', type: 'enum', values: ['auto', 'truecolor', '256', '16', 'none'], help: 'auto honours NO_COLOR and your terminal.' },
   { path: 'ui.ascii', group: 'Look', label: 'ASCII glyphs only', type: 'bool', help: 'For terminals without block, box and braille glyphs.' },
   { path: 'ui.motion', group: 'Look', label: 'Animation', type: 'bool', help: 'Camel, spinner and scan line. Off = redraw once a second.' },
@@ -85,6 +95,7 @@ export const FIELDS = [
 
 export function coerceField(field, text) {
   const t = String(text).trim();
+  if (field.path === 'rig.usdPerKwh') return Number(t);
   if (field.type === 'int') return Number(t);
   if (field.type === 'bool') return /^(1|true|on|yes|y)$/i.test(t);
   if (field.type === 'list') return t ? t.split(',').map((x) => x.trim()).filter(Boolean) : [];

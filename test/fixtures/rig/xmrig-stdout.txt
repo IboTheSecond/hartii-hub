@@ -1,0 +1,10 @@
+ * ABOUT        XMRig/6.21.0 gcc/13.2.0
+ * LIBS         libuv/1.46.0 OpenSSL/3.0.12 hwloc/2.10.0
+ * CPU          AMD Ryzen 7 5700X 8-Core Processor (1) 64-bit AES
+ * THREADS      16, rx/0
+[2026-12-15 18:00:01.123]  net      use pool pool.supportxmr.com:3333  1.2.3.4
+[2026-12-15 18:00:05.000]  randomx  init dataset algo rx/0 (16 threads) seed 1a2b3c4d5e6f7a8b...
+[2026-12-15 18:00:09.000]  randomx  dataset ready (3912 ms)
+[2026-12-15 18:00:30.456]  cpu      accepted (1/0) diff 10000 (48 ms)
+[2026-12-15 18:00:45.000]  miner    speed 10s/60s/15m 10312.4 10298.1 n/a H/s max 10400.2 H/s
+[2026-12-15 18:01:20.000]  cpu      rejected (1/1) diff 10000 "Low difficulty share" (50 ms)

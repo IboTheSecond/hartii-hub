@@ -79,7 +79,7 @@ export function demoView({ scenario = 'mining', now = DEMO_NOW, cores = 12 } = {
   return {
     now, demo: true, cfg, quai, monero, laptop: 'laptop', cpuModel: bench.cpu, running: scenario === 'idle' ? [] : ['Quai miner', 'Monero miner'],
     sys: scenario === 'idle' ? { cpuPct: 7, memTotal: 15.7 * 2 ** 30, memFree: 8.1 * 2 ** 30, memUsedPct: 48, tempC: null, cores } : { cpuPct: building ? 94 : 83, memTotal: 15.7 * 2 ** 30, memFree: building ? 1.9 * 2 ** 30 : 5.8 * 2 ** 30, memUsedPct: building ? 88 : 63, tempC: null, cores },
-    hist: { cpu: wave(120, mining ? 70 : 6, mining ? 18 : 3, 1), mem: wave(120, mining ? 62 : 48, 4, 2), quai: mining ? wave(120, 2.5e12, 3e11, 3) : [], monero: mining && !building ? wave(120, 12, 1.2, 4) : [] },
+    hist: { cpu: wave(120, mining ? 70 : 6, mining ? 18 : 3, 1), mem: wave(120, mining ? 62 : 48, 4, 2), quai: mining ? wave(120, 2.5e12, 3e11, 3) : [], monero: mining && !building ? wave(120, 12, 1.2, 4) : [], gpu: [] },
     events, logs, tools, bench: { running: null, history }, paths: { quai: '../hartii-miner-oss/src/cli.mjs', monero: '../hartii-randomx/src/cli.mjs' },
   };
 }
@@ -97,4 +97,50 @@ export class DemoHub {
   prepareStart() { return { ok: false, reason: 'demo mode: no engine is ever started here' }; }
   async close() {}
   setField(path, text) { return { ok: false, reason: 'demo mode: settings are not saved' }; }
+}
+
+// ---- RIG screen demo data -------------------------------------------------------------------------------------------------------------
+import { evaluateEligibility, parseWindowsInfo } from './rig/detect.mjs';
+import { planRig } from './rig/plan.mjs';
+
+const RIG_HW = { platform: 'win32', cpu: { model: 'AMD Ryzen 7 5700X 8-Core Processor', physical: 8, logical: 16, l3MB: 32, hybrid: false }, ramFreeMB: 21 * 1024, ramTotalMB: 32 * 1024, notes: [],
+  gpus: [{ name: 'NVIDIA GeForce RTX 4070', vendor: 'nvidia', kind: 'discrete', vramMB: 12282, vramSource: 'nvidia-smi', powerLimitW: 200, tempC: 64, powerW: 148, utilPct: 99 }], power: { source: 'ac', percent: null, hasBattery: false }, tempC: null };
+
+/** scenario 'rig': a dual rig mid-run (desktop, RTX 4070 + Ryzen 7 5700X). 'rig-laptop': this project's real laptop capture, not eligible. */
+export function demoRigView(scenario = 'rig', now = DEMO_NOW) {
+  const laptop = scenario === 'rig-laptop';
+  const v = demoView({ scenario: laptop ? 'idle' : 'mining', now });
+  const hw = laptop ? { ...parseWindowsInfo(readFileSync(new URL('../test/fixtures/rig/win-laptop-irisxe.json', import.meta.url), 'utf8')), platform: 'win32', ramFreeMB: 2300, ramTotalMB: 16077, tempC: null, notes: [] } : RIG_HW;
+  const cfg = v.cfg; cfg.rig.cpuEngine = 'xmrig'; cfg.rig.usdPerKwh = 0.12;
+  const elig = evaluateEligibility(hw, cfg);
+  const plan = planRig(hw, cfg, laptop ? {} : { gpuUsdPerDay: 0.109, cpuKhs: 10.3, usdPerKwh: 0.12 });
+  v.cfg.quai.address = DEMO_QUAI;
+  const t = (m, s) => now - (m * 60 + s) * 1000;
+  if (laptop) {
+    v.rig = { state: 'idle', hw, eligibility: elig, plan, decisions: [{ t: t(0, 5), kind: 'plan', text: 'detected: Iris Xe only, 2.2 GB RAM free: dual rig not available, single-engine mode would be cpu-only only with 8 GB free' }], candidates: [], switcher: { current: null, pending: null, log: [] }, pauses: {}, gaveUp: [], roles: { front: v.quai, cpu: v.monero, gpu: null } };
+    return v;
+  }
+  const raw = v.quai.data;
+  const kaw = { ...raw, hashrate: { sha: 0, scrypt: 0, kawpow: 30.12e6, total: 30.12e6 }, workers: [{ name: 'gpu1', algo: 'KawPoW', hashrate: 30.12e6, diff: 2048, accepted: 212, rejected: 2, lastShare: now - 3000, lockMonths: 0 }], shares: { accepted: 212, rejected: 2, stale: 0 },
+    earnings: { ...raw.earnings, quaiPerDay: 21.5 * (30.12 / 30), eurPerDay: 21.5 * 0.0049 } };
+  v.quai = { ...v.quai, data: kaw, lastShareAt: now - 2200 };
+  const cpu = { id: 'xmrig', role: 'cpu', state: 'running', pid: 22110, running: true, external: true, label: 'external, user-installed', version: '6.21.0', hashrate: 10312.4, accepted: 41, rejected: 0, tempC: null, powerW: null, lastShareAt: now - 41000, pool: v.cfg.monero.pool, lastError: null, startedAt: now - 4200e3, cmdline: '', uptimeSec: 4200 };
+  const gpu = { id: 'gpuminer', role: 'gpu', state: 'running', pid: 22344, running: true, external: true, label: 'external, user-installed', version: '0.26.8', hashrate: 30.12e6, accepted: 212, rejected: 2, tempC: 64, powerW: 148, lastShareAt: now - 2200, pool: 'stratum+tcp://127.0.0.1:3335', lastError: null, startedAt: now - 4200e3, cmdline: '', uptimeSec: 4200 };
+  v.hist.gpu = wave(120, 30.1e6, 0.4e6, 5); v.hist.monero = wave(120, 10300, 180, 6);
+  v.sys = { ...v.sys, cpuPct: 88, memUsedPct: 41, memFree: 21 * 2 ** 30, memTotal: 32 * 2 ** 30 };
+  v.monero = { ...v.monero, hashrate: 10312.4, threads: 7 };
+  v.running = ['Dual rig (GPU miner + front + CPU)'];
+  v.rig = { state: 'running', hw, eligibility: elig, plan, pauses: { front: null, cpu: null, gpu: null }, gaveUp: [], roles: { front: v.quai, cpu, gpu },
+    switcher: { current: 'quai-kawpow', pending: { id: 'pearl', since: t(21, 0) }, log: [] },
+    candidates: [{ id: 'quai-kawpow', label: 'Quai KawPoW', revenueUsdPerDay: 0.109, powerW: 148, launchable: true, source: 'hartii-miner profit' }, { id: 'pearl', label: 'Pearl (manual)', revenueUsdPerDay: 1.72, powerW: 160, launchable: true, source: 'manual (config)' }],
+    decisions: [
+      { t: t(70, 2), kind: 'plan', text: 'rig start: 7 CPU threads (xmrig), GPU NVIDIA GeForce RTX 4070 via hartii-miner KawPoW :3335, QUAI DRY RUN (GPU shares are not submitted)' },
+      { t: t(70, 0), kind: 'engine', text: 'xmrig started (external, user-installed, v6.21.0)' },
+      { t: t(69, 41), kind: 'engine', text: 'gpuminer started (external, user-installed, v0.26.8)' },
+      { t: t(48, 12), kind: 'guard', text: 'GPU at 84 C (cutoff 83 C): GPU miner stopped' },
+      { t: t(44, 3), kind: 'guard', text: 'GPU cooled to 71 C: resuming' },
+      { t: t(21, 0), kind: 'switch', text: 'challenger pearl (net +1.53 USD/day) beats quai-kawpow (-0.32): waiting, held 21 of 30 min' },
+      { t: t(0, 30), kind: 'switch', text: 'quai-kawpow stays until pearl has held 30 min' },
+    ] };
+  return v;
 }
