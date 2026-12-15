@@ -47,7 +47,7 @@ export class Rig extends EventEmitter {
       if (!v.ok) { this.#restore(); return { ok: false, reason: `${label}: ${v.reason}` }; }
     }
     this.running = true;
-    this.rec.front.desired = true; this.rec.cpu.desired = true; this.rec.gpu.desired = !!(this.cfg.rig.gpuMiner.path);
+    this.rec.front.desired = true; this.rec.cpu.desired = true; this.rec.gpu.desired = !!(this.cfg.rig.gpuMiner.path || this.gpuMiner.resolvedPath());
     this.note('plan', `rig start: ${this.plan.cpu.threads} CPU threads (${this.cfg.rig.cpuEngine}), GPU ${this.plan.gpu.name ?? 'n/a'} via hartii-miner KawPoW :${this.plan.gpu.front.port}${this.cfg.quai.dryRun ? ', QUAI DRY RUN (GPU shares are not submitted)' : ''}`);
     if (!this.rec.gpu.desired) this.note('plan', `no GPU miner configured: connect yours to stratum+tcp://127.0.0.1:${this.plan.gpu.front.port} (user <quai address>.gpu1)`);
     await this.reconcile();

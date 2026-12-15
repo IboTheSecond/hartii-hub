@@ -31,6 +31,13 @@ const UNIT = { k: 1e3, m: 1e6, g: 1e9 };
 export function parseGpuMinerLine(line) {
   const t = stripAnsi(line).trim();
   if (!t) return null;
+  if (t.startsWith('{') && t.endsWith('}')) {
+    try {
+      const j = JSON.parse(t);
+      if (j.type === 'status' && typeof j.hashrate_hs === 'number') return { type: 'hashrate', hs: j.hashrate_hs };
+      if (j.type === 'share') return { type: 'share', ok: !j.stale };
+    } catch { /* fall through to text patterns */ }
+  }
   let x;
   if (/\[\s*OK\s*\]|share accepted/i.test(t)) return { type: 'share', ok: true };
   if (/\[\s*FAIL\s*\]|share rejected/i.test(t)) return { type: 'share', ok: false };

@@ -2,7 +2,7 @@
 // checksums a binary: you point the config at an executable, the hub checks it exists, shows its version and labels it "external, user-installed".
 import { existsSync, statSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { Engine } from './engine.mjs';
+import { Engine, findNativeBin } from './engine.mjs';
 import { spawnTracked, stopTracked, lineSplitter, runCollect } from '../proc.mjs';
 import { parseXmrigLine, parseXmrigSummary, parseGpuMinerLine } from '../rig/parsers.mjs';
 import { validateMoneroAddress, validatePool, validateQuaiAddress } from '../config.mjs';
@@ -116,18 +116,31 @@ export class XmrigEngine extends ExternalMiner {
   }
 }
 
-/** Any KawPoW GPU miner. The user supplies the executable and an argument template ({pool} {user} {pass}); the target is hartii-miner's KawPoW lane. */
+/** KawPoW GPU miner: auto-discovers pure-Rust hartii-kawpow (Vulkan compute) or uses a user-configured executable. */
+const isHartiiKawpow = (p) => /(?:^|[\\/])hartii-kawpow(?:\.exe)?$/i.test(String(p || ''));
 export class GpuMinerEngine extends ExternalMiner {
   constructor(deps) { super('gpuminer', 'gpu', deps); this.candidate = null; }
   secrets() { return []; }
   setCandidate(c) { this.candidate = c || null; }
   parseLine(l) { return parseGpuMinerLine(l); }
+  resolvedPath() {
+    const c = this.getConfig();
+    const explicit = this.candidate?.path || c.rig.gpuMiner.path || process.env.HARTII_KAWPOW_BIN || '';
+    if (explicit) return explicit;
+    return findNativeBin('', ['hartii-kawpow'], ['hartii-kawpow', 'hartii-kawpow-gpu-20261215']) || '';
+  }
+  label() { return isHartiiKawpow(this.resolvedPath()) ? 'hartii-kawpow (Rust Vulkan)' : 'external, user-installed'; }
   spec() {
     const c = this.getConfig(), q = c.quai;
-    const path = this.candidate?.path || c.rig.gpuMiner.path;
+    const path = this.resolvedPath();
     const payee = q.mode === 'pool' ? q.poolAddress : q.address;
     const v = validateQuaiAddress(payee); if (!v.ok) return { ok: false, reason: v.reason };
-    const pool = `stratum+tcp://127.0.0.1:${q.kawpowPort || 3335}`;
+    const port = q.kawpowPort || 3335;
+    const hostPort = `127.0.0.1:${port}`;
+    const pool = `stratum+tcp://${hostPort}`;
+    if (isHartiiKawpow(path) && !this.candidate?.args) {
+      return { ok: true, path, args: ['mine', '--pool', hostPort, '--user', `${payee}.gpu1`, '--pass', 'x', '--json'], pool };
+    }
     const sub = (a) => String(a).replaceAll('{pool}', pool).replaceAll('{user}', `${payee}.gpu1`).replaceAll('{pass}', 'x');
     return { ok: true, path, args: (this.candidate?.args || c.rig.gpuMiner.args).map(sub), pool };
   }
