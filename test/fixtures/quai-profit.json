@@ -1,0 +1,44 @@
+{
+ "assumptions": {
+  "shaTHs": 100,
+  "scryptGHs": 10,
+  "kawpowMHs": 100,
+  "quaiWorkshareReward": 6.7,
+  "quaiRewardSource": "assumed default",
+  "hathorSharePct": 10,
+  "quaiUsd": 0.02,
+  "htrUsd": 0.01,
+  "btcUsd": 90000
+ },
+ "lanes": {
+  "quaiSha": {
+   "hashesPerHit": 129475680170801570,
+   "hitsPerDay": 66.7307,
+   "quaiPerDay": 447.096,
+   "usdPerDay": 8.9419
+  },
+  "quaiScrypt": null,
+  "quaiKawpow": null,
+  "hathor": {
+   "weight": 70,
+   "sharePct": 10,
+   "foundHtrPerDay": 0.058547,
+   "htrPerDay": 0.005855,
+   "usdPerDay": 0.000059,
+   "pctOfQuaiSha": 0.0007
+  },
+  "rsk": null
+ },
+ "baselines": {
+  "btcUsdPerDay": null,
+  "bchUsdPerDay": null,
+  "ltcUsdPerDay": null,
+  "dogeUsdPerDay": null
+ },
+ "staleModel": {
+  "detectionLagPct": 6.08,
+  "withLocalNodeWsPct": 0.17,
+  "note": "modelled upper bound (detection lag / block time), not measured on hardware"
+ },
+ "note": "Estimates from live templates and public spot prices. No lock bonus is included (the public RPC cannot choose one). Workshare payouts vary; nothing here is a guaranteed return."
+}

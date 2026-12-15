@@ -1,0 +1,137 @@
+// The hub: owns the engines, the config, the log and event rings, the history for sparklines, benchmarks and the resource guard.
+// Screens only ever read hub.view() (plain data), so they can be rendered from demo data for snapshots.
+import { EventEmitter } from 'node:events';
+import { join } from 'node:path';
+import { QuaiEngine } from './engines/quai.mjs';
+import { MoneroEngine } from './engines/monero.mjs';
+import { evaluateGuard } from './guard.mjs';
+import { SysSampler, detectLaptop, cpuModel } from './sysinfo.mjs';
+import { sha256dProbe, loadBench, addBench } from './bench.mjs';
+import { tilde } from './format.mjs';
+import { hubHome, saveConfig, FIELDS, checkField, setPath, getPath } from './config.mjs';
+
+const MAX_LOGS = 2000, MAX_EVENTS = 200, HIST = 240;
+const push = (a, v, n) => { a.push(v); if (a.length > n) a.splice(0, a.length - n); };
+
+export class Hub extends EventEmitter {
+  constructor({ config, configFile, now = () => Date.now(), env = process.env } = {}) {
+    super();
+    Object.assign(this, { config, configFile, now, env, logs: [], events: [], hist: { cpu: [], mem: [], quai: [], monero: [] }, sys: { cpuPct: 0, memFree: 0, memTotal: 0, memUsedPct: 0, tempC: null, cores: 0 }, laptop: 'unknown', tools: {}, benchRunning: null, timer: null, closing: false });
+    this.sampler = new SysSampler();
+    this.benchFile = join(hubHome(env), 'bench.json');
+    this.benchHistory = loadBench(this.benchFile);
+    this.engines = { quai: new QuaiEngine({ getConfig: () => this.config, now }), monero: new MoneroEngine({ getConfig: () => this.config, now }) };
+    for (const e of Object.values(this.engines)) {
+      e.on('log', (l) => this.#addLog(l));
+      e.on('event', (ev) => { this.#addEvent(ev); this.#addLog({ ...ev, text: `* ${ev.text}` }); });
+      e.on('share', (s) => this.emit('share', s));
+      e.on('state', () => this.emit('change'));
+    }
+  }
+  #addLog(l) { push(this.logs, l, MAX_LOGS); this.emit('change'); }
+  #addEvent(ev) { push(this.events, ev, MAX_EVENTS); this.emit('change'); }
+  note(text, level = 'info') { const ev = { t: this.now(), src: 'hub', level, text }; this.#addEvent(ev); this.#addLog(ev); }
+
+  start({ detect = true } = {}) {
+    if (detect) detectLaptop().then((l) => { this.laptop = l; this.emit('change'); }).catch(() => {});
+    this.sampleOnce();
+    this.timer = setInterval(() => this.sampleOnce(), 1000); this.timer.unref?.();
+  }
+  async sampleOnce() {
+    this.sys = this.sampler.sample();
+    push(this.hist.cpu, this.sys.cpuPct, HIST); push(this.hist.mem, this.sys.memUsedPct, HIST);
+    await this.engines.quai.poll().catch(() => {});
+    const q = this.engines.quai.view(), m = this.engines.monero.view();
+    push(this.hist.quai, q.data?.fresh ? q.data.hashrate.total : 0, HIST);
+    push(this.hist.monero, m.running ? m.hashrate : 0, HIST);
+    this.emit('change');
+  }
+
+  runningSummary() {
+    const q = this.engines.quai.view(), m = this.engines.monero.view();
+    const list = [];
+    if (q.running) list.push('Quai miner'); if (m.running) list.push('Monero miner');
+    if (this.benchRunning) list.push(`benchmark (${this.benchRunning})`);
+    return list;
+  }
+  guardFor(id) {
+    const q = this.engines.quai.view(), m = this.engines.monero.view();
+    return evaluateGuard({ action: id === 'quai' ? 'start-quai' : 'start-monero', cfg: this.config, running: { quai: q.running ? { cpuThreads: q.cpuThreads } : null, monero: m.running ? { mode: m.mode, threads: m.threads } : null },
+      sys: { cores: this.sys.cores || 1, freeMemBytes: this.sys.memFree, laptop: this.laptop } });
+  }
+  /** Validate then run the guard. The UI asks the user to confirm when level is warn. */
+  prepareStart(id) {
+    const e = this.engines[id];
+    if (e.proc) return { ok: false, reason: 'already running' };
+    const v = e.validate();
+    if (!v.ok) return { ok: false, reason: v.reason };
+    return { ok: true, guard: this.guardFor(id) };
+  }
+  async startEngine(id) { const r = await this.engines[id].start(); if (!r.ok) this.note(`${id}: not started: ${r.reason}`, 'warn'); return r; }
+  async stopEngine(id) { const r = await this.engines[id].stop(); if (!r.ok) this.note(`${id}: ${r.reason}`, 'warn'); return r; }
+  async stopAll() { await Promise.allSettled([this.engines.quai.stop(), this.engines.monero.stop()]); }
+
+  async runTool(engineId, name) {
+    const key = `${engineId}:${name}`;
+    if (this.tools[key]?.running) return { ok: false, reason: 'already running' };
+    this.tools[key] = { running: true, at: this.now() }; this.emit('change');
+    this.note(`${engineId}: running ${name} ...`);
+    const r = await this.engines[engineId].runTool(name, { onLine: (l) => this.#addLog({ t: this.now(), src: engineId, level: 'info', text: l }) });
+    this.tools[key] = { running: false, at: this.now(), ...r };
+    this.note(`${engineId}: ${name} ${r.ok ? 'done' : `failed: ${r.error || 'no result'}`}`, r.ok ? 'good' : 'warn'); this.emit('change');
+    return r;
+  }
+
+  /** kind: randomx-light | randomx-full | quai-selftest | sha-probe */
+  async runBench(kind) {
+    if (this.benchRunning) return { ok: false, reason: `a benchmark is already running (${this.benchRunning})` };
+    const mon = this.engines.monero.view();
+    if (kind.startsWith('randomx') && mon.running) return { ok: false, reason: 'stop the Monero miner first: a benchmark next to a running miner measures nothing useful' };
+    if (kind === 'sha-probe' && (this.engines.quai.view().cpuThreads > 0 || mon.running)) return { ok: false, reason: 'a CPU-heavy engine is running: stop it first so the probe is not measuring the other work' };
+    this.benchRunning = kind; this.emit('change');
+    this.note(`bench ${kind}: started`);
+    let entry;
+    try {
+      if (kind === 'randomx-light' || kind === 'randomx-full') {
+        const r = await this.runTool('monero', kind === 'randomx-full' ? 'bench-full' : 'bench');
+        entry = { ok: r.ok, metrics: r.data || {}, error: r.error };
+      } else if (kind === 'quai-selftest') {
+        const t0 = this.now(); const r = await this.runTool('quai', 'selftest');
+        entry = { ok: r.ok, metrics: { seconds: (this.now() - t0) / 1000, accepted: r.data?.accepted ?? 0 }, error: r.error };
+      } else if (kind === 'sha-probe') {
+        const threads = Math.max(1, Math.min(this.config.monero.threads, this.sys.cores || 1));
+        const r = await sha256dProbe({ threads, ms: 1500 }); entry = { ok: true, metrics: { hps: r.hps, threads: r.threads } };
+      } else return { ok: false, reason: `unknown benchmark ${kind}` };
+    } finally { this.benchRunning = null; }
+    entry = { id: `${kind}-${this.now()}`, kind, at: this.now(), cpu: cpuModel(), cores: this.sys.cores, ...entry };
+    this.benchHistory = addBench(this.benchFile, entry);
+    this.note(`bench ${kind}: ${entry.ok ? 'done' : 'failed'}`, entry.ok ? 'good' : 'warn');
+    return { ok: entry.ok, entry };
+  }
+
+  /** Validate one field, apply, save. Returns {ok, reason?}. */
+  setField(path, text) {
+    const f = FIELDS.find((x) => x.path === path);
+    if (!f) return { ok: false, reason: `unknown setting ${path}` };
+    const r = checkField(f, text);
+    if (!r.ok) return { ok: false, reason: r.reason };
+    setPath(this.config, path, r.value);
+    try { saveConfig(this.configFile, this.config); } catch (e) { return { ok: false, reason: `saved in memory only: ${e.message}` }; }
+    this.emit('change');
+    return { ok: true, value: r.value };
+  }
+  toggleField(path) { const v = getPath(this.config, path); return this.setField(path, String(!v)); }
+
+  #path(e) { try { const p = e.cli(); return p ? tilde(p) : null; } catch { return null; } }
+
+  view() {
+    const q = this.engines.quai.view(), m = this.engines.monero.view();
+    return { now: this.now(), demo: false, cfg: this.config, quai: q, monero: m, sys: this.sys, laptop: this.laptop, cpuModel: cpuModel(), hist: this.hist, events: this.events, logs: this.logs, tools: { ...this.tools },
+      bench: { running: this.benchRunning, history: this.benchHistory }, running: this.runningSummary(),
+      paths: { quai: this.#path(this.engines.quai), monero: this.#path(this.engines.monero) } };
+  }
+  async close() {
+    this.closing = true; clearInterval(this.timer);
+    await this.stopAll();
+  }
+}

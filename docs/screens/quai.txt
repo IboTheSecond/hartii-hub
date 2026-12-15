@@ -1,0 +1,36 @@
+───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.1.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
+  ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  12.40 H/s                            cpu 83%  ram 63%
+  1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP                   tab/←→ switch  1-7 jump  q quit
+╭─ CONTROL ────────────────────────────────────────────╮╭─ LANES ────────────────────────────────────────── solo mode ─╮
+│·● RUNNING     pid 18344                              ││·LANE        PORT   HEIGHT  TEMPLATE  HITS  SUBMIT OK   REJ   │
+│                                                      ││ ● SHA-256   :3333  981712  2s ago    6     6      4    0     │
+│·▸ Mode                   solo                        ││·● Scrypt    :3334  981712  2s ago    0     0      0    0     │
+│   Payout address         0x0012...5678               ││ ● KawPoW    :3335  981712  2s ago    0     0      0    0     │
+│·  Pool wallet            not set (unused)            ││·● Hathor    merge  7678522 1s ago    0     0      0    0     │
+│   Dry run (never submit) on                          ││                                                              │
+│·  CPU lane threads       0                           ││·last Quai submit workshare accepted                          │
+│   Bind address           127.0.0.1                   ││ Hathor lane      merge-mining on SHA jobs (pooled, 10% in QU │
+│·  Allow (CIDR list)      none                        ││·no-leak guard    proven (off)                                │
+│                                                      ││                                                              │
+│·s stop                                               ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│ solo: coinbase = your address. pool: for other mine… ││ 2.60 TH/s     ▄▄▄▄▅▅▆▇▇█████▇▇▆▆▆▆▆▆▆▆▆▆▅▅▄▄▄▄▄▄▅▅▆▇▇▇██▇▇▇▆ │
+╰──────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────╯
+╭─ WORKERS  (ASICs / GPUs connected to your pool) ─────────────────────────────────────────────────────── 3 connected ─╮
+│·WORKER            ALGO       HASHRATE       DIFF      OK        REJ     LAST        LOCK                             │
+│ rig1              SHA-256    2.10 TH/s      65,536    912       5       1s ago      0 (none)                         │
+│·bitaxe1           SHA-256    500 GH/s       4,096     301       3       5s ago      0 (none)                         │
+│ gpu1              KawPoW     95.0 MH/s      2,048     71        1       3s ago      0 (none)                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ LOCK BONUS / LMT ───────────────────────────── l = refresh ─╮╭─ ENGINE TOOLS ─────────── its own commands: p o l t ─╮
+│·Applied lock 0: public RPC = lock 0, no bonus earned.        ││· OK  Node.js                v24.15.0                 │
+│ A lock needs your own go-quai node (--node.coinbase-lockup … ││  OK  Quai address           0x001234567890123456789… │
+│·and nodeLockByte in the miner config. Rates shrink every bl… ││·WARN Port 3333 (SHA-256)    in use (the hub started… │
+│ press l: read the current bonus tiers (read-only RPC)        ││  OK  Quai SHA-256 template  height 981712, 143 ms    │
+│·workers advertising a lock: 0   tranches: 0                  ││·profit @ 100 TH/s assumed: 447.096 QUAI/day (engine… │
+│                                                              ││ self-test: not run yet (t). Fully offline, nothing … │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+╰──────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────╯
+ ● running: Quai miner, Monero miner
+ s stop  up/dn select  enter edit  ←→ adjust  d dry run  m mode  p profit  o doctor  l lmt  t self-test         q quit

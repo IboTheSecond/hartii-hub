@@ -1,0 +1,36 @@
+───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.1.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
+  ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  12.40 H/s                            cpu 83%  ram 63%
+  1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP                   tab/←→ switch  1-7 jump  q quit
+╭─ SETTINGS ───────────────────────────────────────────────────────────────────────────── 1/22  saved on every change ─╮
+│·▸ Quai    Mode                              solo                                                                     │
+│   Quai    Payout address                    0x0012...5678                                                            │
+│·  Quai    Pool wallet                       not set                                                                  │
+│   Quai    Dry run (never submit)            on                                                                       │
+│·  Quai    CPU lane threads                  0                                                                        │
+│   Quai    Bind address                      127.0.0.1                                                                │
+│·  Quai    Allow (CIDR list)                 none                                                                     │
+│   Quai    Status port (pool mode)           3380                                                                     │
+│·  Monero  Wallet address                    4DemoD...moDe                                                            │
+│   Monero  Pool (host:port)                  pool.supportxmr.com:3333                                                 │
+│·  Monero  Threads                           10                                                                       │
+│   Monero  Mode                              full                                                                     │
+│·  Monero  Time limit (minutes, 0 = none)    0                                                                        │
+│   Monero  Fixed difficulty (optional)       (auto / empty)                                                           │
+│·  Monero  TLS                               off                                                                      │
+│   Paths   Node binary                       (auto / empty)                                                           │
+│·  Paths   hartii-miner cli.mjs              (auto / empty)                                                           │
+│   Paths   hartii-randomx cli.mjs            (auto / empty)                                                           │
+│·  Look    Colour                            auto                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ ABOUT THIS SETTING  /  WHERE THINGS LIVE ───────────────────────────────────────────────────────────────────────────╮
+│·solo: coinbase = your address. pool: for other miners (SHA-256 and Scrypt only).                                     │
+│ type: enum (solo | pool)   key: quai.mode                                                                            │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│ config file      ~/.hartii-hub/config.json                                                                           │
+│·hartii-miner      ../hartii-miner-oss/src/cli.mjs                                                                    │
+│ hartii-randomx    ../hartii-randomx/src/cli.mjs                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ● running: Quai miner, Monero miner
+ up/dn select  enter edit  ←→/space toggle or cycle  esc cancel edit                                            q quit

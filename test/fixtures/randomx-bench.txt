@@ -1,0 +1,5 @@
+hartii-randomx 0.1.0 bench, node v24.15.0, 12th Gen Intel(R) Core(TM) i7-1255U, 12 threads, 15.7 GiB RAM
+Argon2d cache fill (1 thread): 20.3 s
+dataset item: 129.1 us/item/thread -> full dataset (34078718 items) ~ 440 s on 10 threads
+light mode (cache only), 1 thread: 0.50 H/s
+add --full to build the 2 GiB dataset and measure multi-thread full-mode H/s (takes minutes)

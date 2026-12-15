@@ -1,0 +1,3 @@
+self-test: local pool on 127.0.0.1:50126, bundled CPU miner at difficulty 0.00005, waiting for 3 accepted shares...
+pool saw 3 accepted, 0 rejected; Hathor commitment in job: yes; miner exit 0
+SELF-TEST PASSED

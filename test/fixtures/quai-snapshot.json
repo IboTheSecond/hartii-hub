@@ -1,0 +1,171 @@
+{
+ "at": 1797353251724,
+ "uptimeSec": 3,
+ "quaiAddress": "0x00606Ee2fF3A26B20213906a41aa8CAfCB251237",
+ "hathorAddress": "HG4Frrn5xoZw93d3ZRoB6rfKnaqJoEiKz1",
+ "ports": {
+  "sha": 55516,
+  "scrypt": null,
+  "kawpow": 55519
+ },
+ "workers": [],
+ "shaHashrate": 0,
+ "scryptHashrate": 0,
+ "kawpowHashrate": 0,
+ "shares": {
+  "accepted": 3,
+  "rejected": 0,
+  "staleAccepted": 0,
+  "reasons": {}
+ },
+ "lanes": {
+  "quai": {
+   "templates": 1,
+   "lastTemplateAt": 1797353248810,
+   "height": 981705,
+   "hits": 0,
+   "submitted": 0,
+   "accepted": 0,
+   "rejected": 0,
+   "errors": 0,
+   "last": "nothing submitted yet",
+   "target": "000000000000008e790000000000000000000000000000000000000000000000"
+  },
+  "quaiScrypt": {
+   "templates": 0,
+   "lastTemplateAt": 0,
+   "height": null,
+   "hits": 0,
+   "submitted": 0,
+   "accepted": 0,
+   "rejected": 0,
+   "errors": 0,
+   "last": "nothing submitted yet",
+   "target": null
+  },
+  "quaiKawpow": {
+   "templates": 0,
+   "lastTemplateAt": 0,
+   "height": null,
+   "hits": 0,
+   "submitted": 0,
+   "accepted": 0,
+   "rejected": 0,
+   "errors": 0,
+   "last": "nothing submitted yet",
+   "target": null
+  },
+  "hathor": {
+   "templates": 1,
+   "lastTemplateAt": 1797353248809,
+   "height": 7678465,
+   "hits": 0,
+   "submitted": 0,
+   "accepted": 0,
+   "rejected": 0,
+   "errors": 0,
+   "last": "nothing submitted yet",
+   "target": null
+  }
+ },
+ "hathorJob": {
+  "active": true,
+  "skip": null
+ },
+ "est": {
+  "hathorBlocksPerDay": 0,
+  "hathorHtrPerDay": 0,
+  "quaiTargetHitsPerDay": 0
+ },
+ "guard": {
+  "state": "proven",
+  "mode": "off",
+  "commit": {
+   "accepted": 0,
+   "structure": 0,
+   "stale": 0,
+   "other": 0
+  },
+  "control": {
+   "accepted": 0,
+   "structure": 0,
+   "stale": 0,
+   "other": 0
+  },
+  "trippedAt": null,
+  "trippedReason": null,
+  "updatedAt": null
+ },
+ "goal": null,
+ "networkAccepted": 0,
+ "logs": [
+  "16:47:28 stratum SHA-256 on 127.0.0.1:55516, KawPoW (GPU, Quai only, no merge coin) on :55519",
+  "16:47:29 worker connected: selftest (127.0.0.1) on sha"
+ ],
+ "hathorPayout": "hartii",
+ "version": "0.4.2",
+ "mode": "solo",
+ "pool": null,
+ "rpc": [
+  {
+   "url": "https://rpc.quai.network/cyprus1",
+   "fails": 0,
+   "downUntil": 0,
+   "lastFail": 0,
+   "ok": 1,
+   "preferred": true
+  }
+ ],
+ "submissions": [],
+ "lmt": {
+  "enabled": true,
+  "appliedLockByte": 0,
+  "deskAddress": null,
+  "epochBlocks": 50000,
+  "activeLockedWorkers": 0,
+  "lockedWorkers": [],
+  "trancheCount": 0,
+  "tranches": []
+ },
+ "earnings": {
+  "lanes": [
+   {
+    "lane": "SHA-256 (Quai workshares)",
+    "hashrate": 0,
+    "hitsPerDay": null,
+    "quaiPerDay": null,
+    "eurPerDay": null
+   },
+   {
+    "lane": "Scrypt (Quai workshares)",
+    "hashrate": 0,
+    "hitsPerDay": null,
+    "quaiPerDay": null,
+    "eurPerDay": null
+   },
+   {
+    "lane": "KawPoW (Quai workshares)",
+    "hashrate": 0,
+    "hitsPerDay": null,
+    "quaiPerDay": null,
+    "eurPerDay": null
+   },
+   {
+    "lane": "Hathor merge (your 10% in QUAI)",
+    "hashrate": 0,
+    "htrPerDay": 0,
+    "quaiPerDay": null,
+    "eurPerDay": null
+   }
+  ],
+  "totalQuaiPerDay": 0,
+  "totalEurPerDay": 0,
+  "rejectPct": 0,
+  "staleAcceptedPct": 0,
+  "networkRejectPct": null,
+  "quaiEur": null,
+  "htrEur": null,
+  "workshareReward": null,
+  "note": "Estimate from measured hashrate and live targets. A laptop will almost never meet a real target; ASIC and GPU rigs will. Not a promise."
+ }
+}

@@ -1,0 +1,36 @@
+───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.1.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
+  ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  12.40 H/s                            cpu 83%  ram 63%
+  1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP                   tab/←→ switch  1-7 jump  q quit
+╭─ RUNS  (newest last) ───────────────────────────────────────────────────────────────────────── 6 kept in bench.json ─╮
+│·WHEN              BENCHMARK         RESULT                                VS PREVIOUS CPU                            │
+│▸2026-12-12 18:04  RandomX light     0.46 H/s (1 thread, cache only)       -           12th Gen Intel(R) Core(TM) i7… │
+│·2026-12-13 18:04  RandomX full      11.95 H/s (10 threads)                -           12th Gen Intel(R) Core(TM) i7… │
+│ 2026-12-15 13:04  RandomX light     0.50 H/s (1 thread, cache only)       +8.7% ▲     12th Gen Intel(R) Core(TM) i7… │
+│·2026-12-15 13:04  Quai self-test    PASSED, 3 shares in 6.4 s             -           12th Gen Intel(R) Core(TM) i7… │
+│ 2026-12-15 14:04  SHA-256d probe    2.31 MH/s on 10 threads (231 kH/s e…  -           12th Gen Intel(R) Core(TM) i7… │
+│·2026-12-15 17:04  SHA-256d probe    2.46 MH/s on 10 threads (246 kH/s e…  +6.5% ▲     12th Gen Intel(R) Core(TM) i7… │
+│                                                                                                                      │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                                                                                      │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                                                                                      │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                                                                                      │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ COMPARE  (latest of each, same machine) ────────────────────────────────────────────────────────────────────────────╮
+│·Monero RandomX       11.95 H/s full mode                                                                             │
+│                      dataset build ~ 7m20s on 12 threads, cache fill 20.3 s                                          │
+│·Quai SHA-256d probe  2.46 MH/s CPU, 10 threads                                                                       │
+│ Quai self-test       passed in 6.4 s                                                                                 │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│ Reading this: a CPU is a toy for both coins. RandomX on JavaScript is 20-40x slower than                             │
+│·a native miner, and a CPU at a few MH/s will not meet a real Quai target (ASICs do tens of TH/s).                    │
+│ Use the numbers to compare your machines and settings, not to estimate income.                                       │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ● running: Quai miner, Monero miner
+ r randomx light  f randomx full  t quai self-test  p sha probe  up/dn select run                               q quit

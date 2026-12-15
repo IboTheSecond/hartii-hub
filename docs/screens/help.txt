@@ -1,0 +1,36 @@
+───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.1.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
+  ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  12.40 H/s                            cpu 83%  ram 63%
+  1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP                   tab/←→ switch  1-7 jump  q quit
+╭─ KEYS ───────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│·tab / shift+tab   next / previous screen                                                                             │
+│ 1-7               jump to a screen                                                                                   │
+│·← →               switch screen (or adjust a value when one is selected)                                             │
+│ ↑ ↓               select / scroll                                                                                    │
+│·enter             edit the selected field (text), toggle or cycle (bool, enum)                                       │
+│ esc               cancel an edit or close a prompt                                                                   │
+│·s                 start / stop the engine of the current screen                                                      │
+│ q                 quit (asks first if something is running; everything is stopped)                                   │
+│·ctrl+c            quit right now; every child process is killed                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ HOW IT FITS  /  WHAT TO TRUST ──────────────────────────────────────────────────────────────────────────────────────╮
+│·Quai (hartii-miner): a local stratum pool. ASICs and GPUs connect to it, it feeds them Quai work.                    │
+│   Dry run is ON by default: it processes work but submits nothing. Turn it off on the Quai tab (d) for live.         │
+│·  Public RPC builds lock-0 work: no lock bonus. A lock needs your own go-quai node.                                  │
+│ Monero (hartii-randomx): a pure JavaScript RandomX CPU miner. Correct, but 20-40x slower than a native miner.        │
+│·  It will not start without a wallet you typed. Full mode builds a 2 GiB dataset first (10-30 min).                  │
+│ The hub never invents a number: earnings are the engines' own estimates, or "n/a".                                   │
+│·Resource guard: asks before the Quai CPU lane and Monero full mode run together (laptop safety).                     │
+│ Colour: NO_COLOR, non-TTY and HARTII_HUB_COLOR=16|256|none are honoured. HARTII_HUB_ASCII=1 for plain glyphs.        │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                                                                                      │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                                                                                      │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│                                                                                                                      │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ● running: Quai miner, Monero miner
+ tab next screen  q quit                                                                                        q quit

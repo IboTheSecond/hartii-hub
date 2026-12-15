@@ -1,0 +1,36 @@
+───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.1.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
+  ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR _∩∩_ BUILDING  0.00 H/s                         cpu 94%  ram 88%
+  1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP                   tab/←→ switch  1-7 jump  q quit
+╭─ CONFIG ───────────────────────────────────────────────────────╮╭─ ENGINE ─────────────────────────────── pid 20488 ─╮
+│·▸ Wallet address             4DemoD...moDe                     ││·_∩∩_ BUILDING   up 15m40s                          │
+│   Your own Monero address. The hub never invents one. Shown m… ││                                                    │
+│·  Pool (host:port)           pool.supportxmr.com:3333          ││·0 H/s                                              │
+│                                                                ││                                                    │
+│·  Threads                    ████████████████▋░░░ 10/12        ││·shares      0 accepted   0 rejected                │
+│                                                                ││ height      3412345                                │
+│·  Mode                       full                              ││·difficulty  1000                                   │
+│                                                                ││ expected    waiting for stats (every 15 s)         │
+│·  Time limit (minutes, 0 =…  0                                 ││·last share  none yet                               │
+│                                                                ││ pool        pool.supportxmr.com:3333               │
+│·  Fixed difficulty (option…  -                                 ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   │
+│                                                                ││ s stop                                             │
+│·  TLS                        off                               ││·                                                   │
+│                                                                ││ ·················································· │
+╰────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────╯
+╭─ DATASET BUILD ────────────────────────────────────────────────────────── built once per seed, about every 2.8 days ─╮
+│·● connect    ● cache 256 MiB    ◒ dataset 2 GiB    ○ hashing                                                         │
+│ ····························································∩∩▸                                                      │
+│·██████████████████████████████████████████████████████████████▎░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  61%          │
+│ 15m12s elapsed, about 9m43s to go. The engine warns: about 25 min on a loaded laptop.                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ ENGINE OUTPUT ────────────────────────────────────────────────────────── masked: your wallet never appears in full ─╮
+│·18:03:30  [18:03:30] 12.39 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at diff 1000    │
+│ 18:03:36  [18:03:36] 12.42 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at diff 1000    │
+│·18:03:42  [18:03:42] 12.45 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at diff 1000    │
+│ 18:03:48  [18:03:48] 12.48 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at diff 1000    │
+│·18:03:54  [18:03:54] 12.51 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at diff 1000    │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ● running: Quai miner, Monero miner
+ s stop  up/dn select  enter edit  ←→ adjust  +/- threads  m full/light  b bench                                q quit

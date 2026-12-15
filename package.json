@@ -1,0 +1,15 @@
+{
+  "name": "hartii-hub",
+  "version": "0.1.0",
+  "description": "One terminal hub for the Hartii miners: Quai (hartii-miner) and Monero (hartii-randomx). Zero dependencies, Node 20+.",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "hartii-hub": "bin/hartii-hub.mjs" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "node bin/hartii-hub.mjs",
+    "snapshots": "node scripts/make-snapshots.mjs"
+  },
+  "files": ["bin", "src", "docs", "README.md", "LICENSE"]
+}

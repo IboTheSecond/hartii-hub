@@ -1,0 +1,36 @@
+───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.1.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
+  ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  12.40 H/s                            cpu 83%  ram 63%
+  1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP                   tab/←→ switch  1-7 jump  q quit
+╭─ LOGS  all ───────────────────────────────────────────────────────────────────────────── 34 lines  following  34/34 ─╮
+│·18:02:52  monero  * Monero: share accepted (7 ok / 0 rejected)                                                       │
+│ 18:03:12  monero  [18:03:12] 12.30 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at dif… │
+│·18:03:14  quai      Quai: your hash earns Quai paid to 0x0012...5678                                                 │
+│ 18:03:16  quai    SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335                                  │
+│·18:03:18  monero  [18:03:18] 12.33 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at dif… │
+│ 18:03:20  quai    Hartii Miner 0.4.2 (MIT, open source, no fee on Quai)                                              │
+│·18:03:22  quai      Quai: your hash earns Quai paid to 0x0012...5678                                                 │
+│ 18:03:24  monero  [18:03:24] 12.36 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at dif… │
+│·18:03:26  quai    worker connected: rig1 (192.168.1.40) on sha                                                       │
+│ 18:03:28  quai    Hartii Miner 0.4.2 (MIT, open source, no fee on Quai)                                              │
+│·18:03:30  monero  [18:03:30] 12.39 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at dif… │
+│ 18:03:32  quai    SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335                                  │
+│·18:03:34  quai    worker connected: rig1 (192.168.1.40) on sha                                                       │
+│ 18:03:36  monero  [18:03:36] 12.42 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at dif… │
+│·18:03:38  quai      Quai: your hash earns Quai paid to 0x0012...5678                                                 │
+│ 18:03:40  quai    SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335                                  │
+│·18:03:42  monero  [18:03:42] 12.45 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at dif… │
+│ 18:03:44  quai    Hartii Miner 0.4.2 (MIT, open source, no fee on Quai)                                              │
+│·18:03:46  quai      Quai: your hash earns Quai paid to 0x0012...5678                                                 │
+│ 18:03:48  monero  [18:03:48] 12.48 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at dif… │
+│·18:03:50  quai    * Quai: worker connected: gpu1 (192.168.1.42) on kawpow                                            │
+│ 18:03:50  quai    worker connected: rig1 (192.168.1.40) on sha                                                       │
+│·18:03:52  quai    Hartii Miner 0.4.2 (MIT, open source, no fee on Quai)                                              │
+│ 18:03:54  monero  [18:03:54] 12.51 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at dif… │
+│·18:03:56  quai    SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335                                  │
+│ 18:03:58  quai    worker connected: rig1 (192.168.1.40) on sha                                                       │
+│·18:04:09  quai    * Quai: SHA-256 share rejected (stale) from bitaxe1                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ● running: Quai miner, Monero miner
+ f filter: all  up/dn scroll  pgup/pgdn page  g/G top/end  space pause                                          q quit

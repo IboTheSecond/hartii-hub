@@ -1,0 +1,36 @@
+───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.1.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
+  ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  12.40 H/s                            cpu 83%  ram 63%
+  1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP                   tab/←→ switch  1-7 jump  q quit
+╭─ QUAI  hartii-miner ──────────────────────────── v0.4.2 ─╮╭─ MONERO  hartii-randomx ────────────────────────── rx/0 ─╮
+│·● RUNNING  solo  DRY RUN                        up 1h30m ││·● RUNNING  full mode, 10 threads                up 1h28m │
+│ 2.60 TH/s     ▅▅▆▇▇█████▇▇▆▆▆▆▆▆▆▆▆▆▅▅▄▄▄▄▄▄▅▅▆▇▇▇██▇▇▇▆ ││ 12.4 H/s      ███▇▇▇▇▇▇▇▇▇▇▇▇▆▆▅▅▄▄▄▄▅▅▆▆▇▇▇▇▇▇▇▇▇▇▇▇▇▇█ │
+│·shares 1,284 ok  9 rej  3 stale   0.70% rejected         ││·shares 7 ok  0 rej   height 3412345                      │
+│ ● SHA :3333  ● Scrypt :3334  ● KawPoW :3335  ● Hathor    ││ dataset ████████████████████████████████████ ready       │
+│·workers 3 connected       height 981712  template 2s     ││·pool    pool.supportxmr.com:3333                         │
+│ lock 0  public RPC = lock 0: no lock bonus               ││ expect 1 share per 81 s at diff 1000                     │
+│····································∩∩▸                   ││·························∩∩▸                              │
+╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
+╭─ SYSTEM ───────────────────────────────────╮╭─ EXPECTED EARNINGS  (the engines' own numbers, never invented) ────────╮
+│·cpu ███████████████████▉░░░░  83%          ││·QUAI    ~11.624 QUAI/day  (~0.22 EUR at 0.019 EUR/QUAI)                │
+│ ram ███████████████▏░░░░░░░░  63%          ││         measured hashrate x live targets, 0.70% rejected. Lumpy lotte… │
+│·load ▆▆▆▆▆▆▅▆▆▆▆▆▇▇▇▇▇▇▇▆▆▆▅▅▅▅▅▆▆▆▆▆▅▅▅▅▅ ││·        dry run is ON: nothing is submitted, so nothing is earned (Qu… │
+│ temp  n/a: Node cannot read it on this OS  ││ XMR     engine reports no earnings. Expect 1 share per 81 s at diff 1… │
+│·cpu   12 threads, laptop                   ││·        pools pay above a minimum: years at JS speed. Proof of work, … │
+│ guard on                                   ││                                                                        │
+╰────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────╯
+╭─ LAST EVENTS ────────────────────────────────────────────────────────────────────────────────────────── full log: 5 ─╮
+│·17:23:00  hub    hartii-hub 0.1.0 ready. Dry run is on for Quai.                                                     │
+│ 17:24:10  quai   Quai started: solo mode, DRY RUN (nothing is submitted), payout 0x0012...5678                       │
+│·17:24:21  quai   Quai: engine is up, status is flowing                                                               │
+│ 17:30:52  quai   Quai: worker connected: rig1 (192.168.1.40) on sha                                                  │
+│·17:46:03  monero Monero started: full mode, 10 threads, wallet 4DemoD...DeDe                                         │
+│ 17:47:32  monero Monero: dataset ready in 1498 s, hashing                                                            │
+│·17:57:41  monero Monero: share accepted (6 ok / 0 rejected)                                                          │
+│ 18:02:52  monero Monero: share accepted (7 ok / 0 rejected)                                                          │
+│·18:03:50  quai   Quai: worker connected: gpu1 (192.168.1.42) on kawpow                                               │
+│ 18:04:09  quai   Quai: SHA-256 share rejected (stale) from bitaxe1                                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ ● running: Quai miner, Monero miner
+ 2 quai  3 monero  4 bench  5 logs  6 settings  7 help                                                          q quit
