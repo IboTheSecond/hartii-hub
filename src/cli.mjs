@@ -87,7 +87,10 @@ async function rigCmd(args) {
   // start
   installExitHandlers();
   hub.start({ detect: false });
-  const rig = hub.getRig({ detect: async () => hw, stateFile: join(hubHome(), 'rig.json') });
+  const fixtureOpts = args['hw-fixture']
+    ? { readPower: async () => hw.power || { source: 'ac' }, readGpuTemp: async () => hw.gpus?.[0]?.tempC ?? null, fetchCandidates: async () => [] }
+    : {};
+  const rig = hub.getRig({ detect: async () => hw, stateFile: join(hubHome(), 'rig.json'), ...fixtureOpts });
   for (const e of [...Object.values(hub.engines), rig.xmrig, rig.gpuMiner]) e.on('event', (x) => out(`${clockStr(x.t)} ${x.src.padEnd(8)} ${x.text}`));
   rig.on('decision', (d) => { if (d.kind !== 'engine') out(`${clockStr(d.t)} rig      ${d.text}`); });
   const r = await rig.start({ force: !!args.force });

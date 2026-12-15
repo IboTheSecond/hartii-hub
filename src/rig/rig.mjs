@@ -83,29 +83,34 @@ export class Rig extends EventEmitter {
   }
 
   async tick() {
-    if (!this.running) return;
-    await this.hub.engines.quai.poll().catch(() => {}); await this.cpuEngine().poll?.().catch(() => {});
-    const r = this.cfg.rig, t = this.now();
-    // battery
-    if (r.pauseOnBattery) {
-      const p = await this.#cached('power', this.powerEveryMs, () => this.readPower());
-      const batt = p?.source === 'battery';
-      if (batt && !this.rec.front.paused) await this.#pause(ROLES, 'battery', 'on battery: all engines stopped (rig.pauseOnBattery)');
-      else if (!batt && this.rec.front.paused === 'battery') this.#unpause(ROLES, 'back on AC power: engines resume');
-    }
-    // thermal
-    const gtemp = (await this.#cached('gpuTemp', this.sensorEveryMs, () => this.readGpuTemp())) ?? this.gpuMiner.view().tempC;
-    const ctemp = await this.#cached('cpuTemp', this.sensorEveryMs, () => this.readCpuTemp());
-    for (const [role, temp, cut, name] of [['gpu', gtemp, r.gpuMaxC, 'GPU'], ['cpu', ctemp, r.cpuMaxC, 'CPU']]) {
-      const rec = this.rec[role];
-      if (temp == null || !rec.desired) continue;
-      if (!rec.paused && temp >= cut) await this.#pause([role], 'hot', `${name} at ${temp} C (cutoff ${cut} C): ${name === 'GPU' ? 'GPU miner' : 'CPU miner'} stopped`);
-      else if (rec.paused === 'hot') {
-        if (temp <= cut - 10) { rec.coolSince ??= t; if (t - rec.coolSince >= 120_000) this.#unpause([role], `${name} cooled to ${temp} C: resuming`); } else rec.coolSince = null;
+    if (!this.running || this.ticking) return;
+    this.ticking = true;
+    try {
+      await this.hub.engines.quai.poll().catch(() => {}); await this.cpuEngine().poll?.().catch(() => {});
+      const r = this.cfg.rig, t = this.now();
+      // battery
+      if (r.pauseOnBattery) {
+        const p = await this.#cached('power', this.powerEveryMs, () => this.readPower());
+        const batt = p?.source === 'battery';
+        if (batt && !this.rec.front.paused) await this.#pause(ROLES, 'battery', 'on battery: all engines stopped (rig.pauseOnBattery)');
+        else if (!batt && this.rec.front.paused === 'battery') this.#unpause(ROLES, 'back on AC power: engines resume');
       }
+      // thermal
+      const gtemp = (await this.#cached('gpuTemp', this.sensorEveryMs, () => this.readGpuTemp())) ?? this.gpuMiner.view().tempC;
+      const ctemp = await this.#cached('cpuTemp', this.sensorEveryMs, () => this.readCpuTemp());
+      for (const [role, temp, cut, name] of [['gpu', gtemp, r.gpuMaxC, 'GPU'], ['cpu', ctemp, r.cpuMaxC, 'CPU']]) {
+        const rec = this.rec[role];
+        if (temp == null || !rec.desired) continue;
+        if (!rec.paused && temp >= cut) await this.#pause([role], 'hot', `${name} at ${temp} C (cutoff ${cut} C): ${name === 'GPU' ? 'GPU miner' : 'CPU miner'} stopped`);
+        else if (rec.paused === 'hot') {
+          if (temp <= cut - 10) { rec.coolSince ??= t; if (t - rec.coolSince >= 120_000) this.#unpause([role], `${name} cooled to ${temp} C: resuming`); } else rec.coolSince = null;
+        }
+      }
+      await this.reconcile();
+      if (this.profitEveryMs > 0 && t - (this.lastProfit ?? -Infinity) >= this.profitEveryMs) { this.lastProfit = t; await this.evaluateProfit().catch((e) => this.note('switch', `profit check failed: ${e.message}`)); }
+    } finally {
+      this.ticking = false;
     }
-    await this.reconcile();
-    if (this.profitEveryMs > 0 && t - (this.lastProfit ?? -Infinity) >= this.profitEveryMs) { this.lastProfit = t; await this.evaluateProfit().catch((e) => this.note('switch', `profit check failed: ${e.message}`)); }
   }
 
   /** Bring every desired role up (respecting pause, backoff and give-up) and account for crashes. */
