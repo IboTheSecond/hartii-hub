@@ -41,7 +41,7 @@ function cpuCard(ctx, x, y, w, h) {
   clearRow(s, r.x, row, r.w); bar(ctx, r.x, row, 'cpu', v.sys.cpuPct / 100, `${Math.round(v.sys.cpuPct)}%`, r.w, v.sys.cpuPct > 95 ? S.warn : S.up); row++;
   clearRow(s, r.x, row, r.w); if (v.sys.tempC != null) bar(ctx, r.x, row, 'temp', v.sys.tempC / 100, `${v.sys.tempC.toFixed(0)} C`, r.w, S.up); else s.text(r.x, row, 'temp   n/a: Windows does not expose CPU temperature to a plain process', S.muted, r.w); row++;
   clearRow(s, r.x, row, r.w); const need = plan?.cpu.ramNeededMB ?? 0, free = hw?.ramFreeMB ?? 0; bar(ctx, r.x, row, 'ram', need && free ? Math.min(1, need / free) : 0, `needs ${(need / 1024).toFixed(1)} GB, ${(free / 1024).toFixed(1)} GB free`, r.w, need > free ? S.warn : S.up); row++;
-  clearRow(s, r.x, row, r.w); s.text(r.x, row, `shares ${nf(cpu.accepted)} ok  ${nf(cpu.rejected)} rej${cpu.external ? '' : '   own engine: ~100 H/s class'}`, S.muted); row++;
+  clearRow(s, r.x, row, r.w); s.text(r.x, row, `shares ${nf(cpu.accepted)} ok  ${nf(cpu.rejected)} rej${cpu.external ? '' : '   hartii-rx Rust JIT (~1 kH/s)'}`, S.muted); row++;
   camelTrack(ctx, r.x, r.y + r.h - 1, r.w, cpu.lastShareAt);
 }
 

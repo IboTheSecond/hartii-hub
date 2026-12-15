@@ -1,9 +1,11 @@
-// Adapter for hartii-randomx (Monero rx/0 CPU miner). Drives its CLI as a child process and parses its stdout; none of its code is copied.
-import { Engine, findCli } from './engine.mjs';
+// Adapter for hartii-rx (pure-Rust Monero rx/0 CPU miner with x86-64 JIT). Drives the native binary directly; no JS wrapper required.
+import { Engine, findCli, findNativeBin } from './engine.mjs';
 import { spawnTracked, stopTracked, lineSplitter, runCollect } from '../proc.mjs';
 import { parseRandomxLine, parseRandomxBench } from '../parse.mjs';
 import { validateMoneroAddress, validatePool, validateInt } from '../config.mjs';
 import { maskInText, maskAddr } from '../format.mjs';
+
+const isJsScript = (p) => /\.(m?js|cjs)$/i.test(String(p || ''));
 
 export class MoneroEngine extends Engine {
   constructor(deps) { super('monero', deps); this.reset(); }
@@ -11,13 +13,19 @@ export class MoneroEngine extends Engine {
   reset() {
     Object.assign(this, { phase: 'idle', datasetPct: null, datasetSecs: null, hashrate: 0, accepted: 0, rejected: 0, height: null, diff: null, secPerShare: null, lastShareAt: null, threads: null, mode: null, pool: null, cmd: '', loggedIn: false });
   }
-  cli() { const c = this.getConfig(); return findCli(c.paths.randomxCli, ['hartii-randomx']); }
+  cli() {
+    const c = this.getConfig();
+    const explicit = c.paths.randomxCli || process.env.HARTII_RX_BIN || '';
+    if (explicit) return findNativeBin(explicit, [], []) || findCli(explicit, []);
+    return findNativeBin('', ['hartii-rx'], ['hartii-randomx', 'hartii-randomx-wt-native-20261215'])
+      || findCli('', ['hartii-randomx']);
+  }
 
   validate() {
     const m = this.getConfig().monero;
     for (const r of [validateMoneroAddress(m.wallet), validatePool(m.pool), validateInt(1, 256)(m.threads), validateInt(0, 100000)(m.minutes)]) if (!r.ok) return r;
     if (m.diff !== '' && m.diff != null && !/^\d+$/.test(String(m.diff))) return { ok: false, reason: 'fixed difficulty must be digits only' };
-    if (!this.cli()) return { ok: false, reason: 'hartii-randomx not found: set paths.randomxCli in Settings or HARTII_RANDOMX_CLI' };
+    if (!this.cli()) return { ok: false, reason: 'hartii-rx not found: build hartii-randomx (cargo build --release) or set paths.randomxCli / HARTII_RX_BIN' };
     return { ok: true };
   }
   args() {
@@ -30,6 +38,10 @@ export class MoneroEngine extends Engine {
     return a;
   }
 
+  #spawnSpec(target, args) {
+    return isJsScript(target) ? { bin: this.nodeBin(), argv: [target, ...args] } : { bin: target, argv: args };
+  }
+
   async start() {
     if (this.proc) return { ok: false, reason: 'already running' };
     const v = this.validate();
@@ -37,10 +49,10 @@ export class MoneroEngine extends Engine {
     const cfg = this.getConfig(), m = cfg.monero;
     this.reset(); this.lastError = null; this.stopping = false;
     Object.assign(this, { threads: m.threads, mode: m.mode, pool: m.pool });
-    const argv = [this.cli(), ...this.args()];
-    this.cmd = maskInText(`${this.nodeBin()} ${argv.join(' ')}`, this.secrets());
+    const { bin, argv } = this.#spawnSpec(this.cli(), this.args());
+    this.cmd = maskInText(`${bin} ${argv.join(' ')}`, this.secrets());
     let child;
-    try { child = spawnTracked(this.nodeBin(), argv, { lowPriority: !!this.getConfig().rig?.lowPriority }); } catch (e) { return { ok: false, reason: `could not start: ${e.message}` }; }
+    try { child = spawnTracked(bin, argv, { lowPriority: !!this.getConfig().rig?.lowPriority }); } catch (e) { return { ok: false, reason: `could not start: ${e.message}` }; }
     this.proc = child; this.startedAt = this.now(); this.phase = 'connecting';
     this.setState('starting');
     this.event(`Monero started: ${m.mode} mode, ${m.threads} threads, ${m.pool}, wallet ${maskAddr(m.wallet)}`);
@@ -75,7 +87,10 @@ export class MoneroEngine extends Engine {
         if (e.ok) { this.accepted = e.accepted; this.rejected = e.rejected; this.lastShareAt = this.now(); this.event(`Monero: share accepted (${e.accepted} ok / ${e.rejected} rejected)`, 'good'); this.emit('share', { engine: 'monero', ok: true }); }
         else { this.rejected++; this.event(`Monero: share rejected: ${e.reason}`, 'warn'); this.emit('share', { engine: 'monero', ok: false }); }
         break;
-      case 'pool-lost': this.lastError = 'pool connection lost (the engine does not reconnect)'; break;
+      case 'pool-lost':
+        if (e.reconnecting) { this.phase = 'connecting'; this.event('Monero: pool connection lost, reconnecting...', 'warn'); }
+        else { this.lastError = 'pool connection lost'; }
+        break;
       case 'error': this.event(`Monero ${e.where}: ${e.message}`, 'warn'); break;
       default:
     }
@@ -97,12 +112,13 @@ export class MoneroEngine extends Engine {
 
   /** bench | bench-full | vectors : short-lived runs of the engine's own commands. */
   async runTool(name, { onLine } = {}) {
-    const cli = this.cli();
-    if (!cli) return { ok: false, error: 'hartii-randomx not found: set paths.randomxCli in Settings or HARTII_RANDOMX_CLI' };
+    const target = this.cli();
+    if (!target) return { ok: false, error: 'hartii-rx not found: build hartii-randomx (cargo build --release) or set paths.randomxCli / HARTII_RX_BIN' };
     const threads = String(this.getConfig().monero.threads);
-    const argv = { bench: [cli, 'bench'], 'bench-full': [cli, 'bench', '--full', '--threads', threads], vectors: [cli, 'test'] }[name];
-    if (!argv) return { ok: false, error: `unknown tool ${name}` };
-    const r = await runCollect(this.nodeBin(), argv, { timeoutMs: name === 'bench-full' ? 45 * 60_000 : name === 'vectors' ? 8 * 60_000 : 5 * 60_000, onLine });
+    const toolArgs = { bench: ['bench'], 'bench-full': ['bench', '--full', '--threads', threads], vectors: ['test'] }[name];
+    if (!toolArgs) return { ok: false, error: `unknown tool ${name}` };
+    const { bin, argv } = this.#spawnSpec(target, toolArgs);
+    const r = await runCollect(bin, argv, { timeoutMs: name === 'bench-full' ? 45 * 60_000 : name === 'vectors' ? 8 * 60_000 : 5 * 60_000, onLine });
     if (name === 'vectors') return { ok: r.code === 0 && /all vectors pass/.test(r.stdout), data: { pass: /all vectors pass/.test(r.stdout), text: r.stdout }, error: r.code === 0 ? null : r.stderr.trim() || `exit ${r.code}` };
     const data = parseRandomxBench(r.stdout);
     return { ok: r.code === 0 && (data.lightHs != null || data.fullHs != null), data, error: r.code === 0 ? null : (r.stderr.trim() || `exit ${r.code}`) };

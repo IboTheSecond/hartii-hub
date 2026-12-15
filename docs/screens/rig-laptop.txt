@@ -1,5 +1,5 @@
 ───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
-  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.2.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.3.0                                                 DEMO DATA: nothing is running
   ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
   ▀▀ ▀▀    ▀▀ ▀▀     QUAI ○ STOPPED    XMR ○ STOPPED                                                   cpu 7%  ram 48%
   1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP   8 RIG           tab/←→ switch  1-8 jump  q quit
@@ -11,7 +11,7 @@
 │·temp   n/a                                               ││·cpu     ███▏░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 7% │
 │ power  n/a                                               ││ temp   n/a: Windows does not expose CPU temperature to a │
 │·shares 0 ok  0 rej   front: 0 accepted                   ││·ram     ██████████████████████ needs 2.8 GB, 2.2 GB free │
-│                                                          ││ shares 0 ok  0 rej   own engine: ~100 H/s class          │
+│                                                          ││ shares 0 ok  0 rej   hartii-rx Rust JIT (~1 kH/s)        │
 │·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
 │ ························································ ││ ························································ │
 ╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯

@@ -52,6 +52,30 @@ test('randomx: --full bench lines', () => {
   assert.equal(b.fullHs, 11.95); assert.equal(b.fullThreads, 6);
 });
 
+test('randomx: pure-Rust hartii-rx 1.0.0 stdout and bench lines', () => {
+  const start = parseRandomxLine('[     0s] hartii-rx 1.0.0: full mode, 10 threads, pool pool.supportxmr.com:3333');
+  assert.deepEqual(start, { type: 'start', version: '1.0.0', mode: 'full', threads: 10, pool: 'pool.supportxmr.com:3333' });
+  const stats = parseRandomxLine('[    15s] 990 H/s | shares 2 ok / 0 rejected | height 3412500 | ~25 s/share expected at diff 25000');
+  assert.deepEqual(stats, { type: 'stats', hashrate: 990, accepted: 2, rejected: 0, height: 3412500, secPerShare: 25, diff: 25000 });
+  const reconn = parseRandomxLine('[    30s] pool connection lost (closed by pool), reconnecting in 2 s');
+  assert.deepEqual(reconn, { type: 'pool-lost', reconnecting: true });
+  const b = parseRandomxBench(
+    'hartii-rx 1.0.0 bench: 12 logical CPUs, 10 physical cores, threads 10, pin order [0, 2]\n' +
+    'cache fill (Argon2d, 1 thread, AVX2) + superscalar programs + JIT: 0.42 s\n' +
+    'dataset item: 0.91 us/item/thread (JIT) -> full dataset ~ 7.1 s on 10 threads\n' +
+    'light mode (cache only, interpreter + JIT items), 1 thread: 39.50 H/s\n' +
+    'full mode average: 990 H/s (10 threads, 10 s)\n'
+  );
+  assert.equal(b.nodeVersion, 'rust/1.0.0');
+  assert.equal(b.threads, 10);
+  assert.equal(b.cacheFillSec, 0.42);
+  assert.equal(b.usPerItem, 0.91);
+  assert.equal(b.datasetEtaSec, 7.1);
+  assert.equal(b.lightHs, 39.5);
+  assert.equal(b.fullHs, 990);
+  assert.equal(b.fullThreads, 10);
+});
+
 test('quai: real status snapshot from hartii-miner 0.4.2 normalises', () => {
   const raw = JSON.parse(fx('quai-snapshot.json'));
   const s = parseQuaiSnapshot(raw, raw.at + 1500);

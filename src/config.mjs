@@ -15,7 +15,7 @@ export function defaultConfig({ cores = cpus().length, env = process.env } = {})
   return {
     version: 1,
     // '' = auto: HARTII_MINER_CLI / HARTII_RANDOMX_CLI, then the sibling checkouts next to this one.
-    paths: { node: '', quaiCli: env.HARTII_MINER_CLI || '', randomxCli: env.HARTII_RANDOMX_CLI || '' },
+    paths: { node: '', quaiCli: env.HARTII_MINER_CLI || '', randomxCli: env.HARTII_RX_BIN || env.HARTII_RANDOMX_CLI || '' },
     quai: { mode: 'solo', address: '', poolAddress: '', dryRun: true, cpuThreads: 0, host: '127.0.0.1', allow: [], home: '', statusPort: 3380, hathor: true, scrypt: true, kawpow: true },
     monero: { wallet: '', pool: 'pool.supportxmr.com:3333', threads: defaultThreads(cores), mode: 'full', minutes: 0, diff: '', tls: false },
     ui: { color: 'auto', ascii: false, motion: true, guard: true },
@@ -80,8 +80,8 @@ export const FIELDS = [
   { path: 'monero.tls', group: 'Monero', label: 'TLS', type: 'bool', help: 'Use TLS to the pool.' },
   { path: 'paths.node', group: 'Paths', label: 'Node binary', type: 'text', help: 'Empty = the node running the hub.' },
   { path: 'paths.quaiCli', group: 'Paths', label: 'hartii-miner cli.mjs', type: 'text', help: 'Empty = auto (HARTII_MINER_CLI, then a sibling checkout).' },
-  { path: 'paths.randomxCli', group: 'Paths', label: 'hartii-randomx cli.mjs', type: 'text', help: 'Empty = auto (HARTII_RANDOMX_CLI, then a sibling checkout).' },
-  { path: 'rig.cpuEngine', group: 'Rig', label: 'CPU engine', type: 'enum', values: ['hartii-randomx', 'xmrig'], help: 'hartii-randomx: ours, no download, about 100 H/s. xmrig: external, you install it, native speed.' },
+  { path: 'paths.randomxCli', group: 'Paths', label: 'hartii-rx binary', type: 'text', help: 'Empty = auto (HARTII_RX_BIN, sibling hartii-randomx/target/release/hartii-rx, or PATH).' },
+  { path: 'rig.cpuEngine', group: 'Rig', label: 'CPU engine', type: 'enum', values: ['hartii-randomx', 'xmrig'], help: 'hartii-randomx: pure-Rust hartii-rx x86-64 JIT (~1,000 H/s, zero deps). xmrig: external.' },
   { path: 'rig.cpuThreads', group: 'Rig', label: 'CPU threads (0 = plan)', type: 'int', validate: validateInt(0, 256), help: '0 = min(physical cores - 1, L3 MB / 2).' },
   { path: 'rig.usdPerKwh', group: 'Rig', label: 'Electricity USD/kWh', type: 'text', validate: (v) => (Number(v) >= 0 && Number(v) < 5 ? ok() : bad('a price like 0.12')), help: 'Used for the plan economics and the GPU profit switcher.' },
   { path: 'rig.pauseOnBattery', group: 'Rig', label: 'Pause on battery', type: 'bool', help: 'Stop the rig when the PC runs on battery.' },

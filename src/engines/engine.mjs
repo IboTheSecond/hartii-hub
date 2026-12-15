@@ -23,3 +23,27 @@ export function findCli(explicit, siblings) {
   for (const s of siblings) { const p = join(HUB_ROOT, '..', s, 'src', 'cli.mjs'); if (existsSync(p)) return p; }
   return null;
 }
+
+/** First existing native executable: explicit config, sibling target/release checkouts, or PATH. */
+export function findNativeBin(explicit, binNames, siblings) {
+  if (explicit) return existsSync(explicit) ? resolve(explicit) : null;
+  const exts = process.platform === 'win32' ? ['.exe', ''] : [''];
+  for (const s of siblings) {
+    for (const b of binNames) {
+      for (const ext of exts) {
+        const p = join(HUB_ROOT, '..', s, 'target', 'release', b + ext);
+        if (existsSync(p)) return p;
+      }
+    }
+  }
+  const pathDirs = (process.env.PATH || '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean);
+  for (const dir of pathDirs) {
+    for (const b of binNames) {
+      for (const ext of exts) {
+        const p = join(dir, b + ext);
+        if (existsSync(p)) return p;
+      }
+    }
+  }
+  return null;
+}
