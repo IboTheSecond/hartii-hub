@@ -1,5 +1,5 @@
 ───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
-  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.4.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.5.0                                                 DEMO DATA: nothing is running
   ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
   ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR _∩∩_ BUILDING  0.00 H/s                         cpu 94%  ram 88%
   1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP   8 RIG           tab/←→ switch  1-8 jump  q quit

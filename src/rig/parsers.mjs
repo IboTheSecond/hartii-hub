@@ -1,6 +1,8 @@
-// Parsers for external, user-installed miners. The XMRig shapes follow https://xmrig.com/docs/miner/api and its documented log lines;
-// the GPU patterns are deliberately tolerant (T-Rex, lolMiner and kawpowminer print different lines). Fixtures are shaped from those docs,
-// NOT recorded from binaries: adjust on first contact with a real one.
+// Parsers for external and native Hartii miners:
+// - XMRig HTTP /2/summary + stdout lines
+// - hartii-rx v1.2+ localhost HTTP /status JSON
+// - hartii-kawpow v0.4+ JSON stdout events & localhost HTTP /status JSON (with exact pool ACK accounting, zero double-counting)
+// - Generic KawPoW GPU miners (T-Rex, lolMiner, kawpowminer) stdout lines
 import { stripAnsi } from '../parse.mjs';
 
 const num = (x) => (x == null || x === 'n/a' ? null : Number(x));
@@ -11,6 +13,47 @@ export function parseXmrigSummary(j) {
   return { version: j.version, algo: j.algo ?? null, hashrate10s: t[0] ?? null, hashrate60s: t[1] ?? null, hashrate15m: t[2] ?? null,
     accepted: r.shares_good ?? 0, rejected: Math.max(0, (r.shares_total ?? 0) - (r.shares_good ?? 0)), diff: r.diff_current ?? null,
     pool: j.connection?.pool ?? null, threads: j.cpu?.threads ?? null, uptime: j.uptime ?? 0 };
+}
+
+export function parseHartiiRxStatus(j) {
+  if (!j || typeof j !== 'object' || j.engine !== 'rust-x86_64-jit' || typeof j.hashrate !== 'number') return null;
+  return {
+    version: j.version ?? null,
+    mode: j.mode ?? 'full',
+    pool: j.pool ?? null,
+    connected: !!j.connected,
+    hashrate: j.hashrate,
+    accepted: j.accepted ?? 0,
+    rejected: j.rejected ?? 0,
+    height: j.height > 0 ? j.height : null,
+    diff: j.difficulty > 0 ? j.difficulty : null,
+    threads: j.threads ?? null,
+    activeWorkers: j.active_workers ?? null,
+    largePages: !!j.large_pages,
+    reconnects: j.reconnects ?? 0,
+    uptimeSec: j.uptime_sec ?? 0,
+  };
+}
+
+export function parseHartiiKawpowStatus(j) {
+  if (!j || typeof j !== 'object' || j.engine !== 'rust-vulkan-kawpow' || typeof j.hashrate_hs !== 'number') return null;
+  return {
+    version: j.version ?? null,
+    pool: j.pool ?? null,
+    subgroupShuffle: !!j.subgroup_shuffle,
+    hashrate: j.hashrate_hs,
+    avgHashrate: j.avg_hashrate_hs ?? j.hashrate_hs,
+    sharesFound: j.shares_found ?? 0,
+    accepted: j.accepted ?? 0,
+    rejected: j.rejected ?? 0,
+    dupsDropped: j.dups_dropped ?? 0,
+    gpuInvalid: j.gpu_invalid ?? 0,
+    height: j.height > 0 ? j.height : null,
+    period: j.period ?? null,
+    epoch: j.epoch ?? null,
+    uptimeSec: j.uptime_s ?? 0,
+    kernelStalls: j.kernel_stalls ?? 0,
+  };
 }
 
 export function parseXmrigLine(line) {
@@ -34,8 +77,21 @@ export function parseGpuMinerLine(line) {
   if (t.startsWith('{') && t.endsWith('}')) {
     try {
       const j = JSON.parse(t);
-      if (j.type === 'status' && typeof j.hashrate_hs === 'number') return { type: 'hashrate', hs: j.hashrate_hs };
-      if (j.type === 'share') return { type: 'share', ok: !j.stale };
+      if (j.type === 'status' && typeof j.hashrate_hs === 'number') {
+        return { type: 'hashrate', hs: j.hashrate_hs, epoch: j.epoch ?? null, period: j.period ?? null };
+      }
+      if (j.type === 'dag') return { type: 'dataset-ready', epoch: j.epoch ?? null };
+      // In hartii-kawpow --json, Event::Share is emitted when the GPU finds a candidate BEFORE pool submit;
+      // the authoritative pool ACK/NACK arrives as Event::Log ("share accepted ... total N" / "share REJECTED ... total N").
+      if (j.type === 'share') return { type: 'candidate', stale: !!j.stale };
+      if (j.type === 'log' && typeof j.msg === 'string') {
+        let m;
+        if ((m = j.msg.match(/^share accepted\b.*?\btotal (\d+)$/i))) return { type: 'share', ok: true, accepted: Number(m[1]) };
+        if ((m = j.msg.match(/^share REJECTED\b.*?\btotal (\d+)$/i))) return { type: 'share', ok: false, rejected: Number(m[1]) };
+        if (/^share accepted\b/i.test(j.msg)) return { type: 'share', ok: true };
+        if (/^share REJECTED\b/i.test(j.msg)) return { type: 'share', ok: false };
+      }
+      return null;
     } catch { /* fall through to text patterns */ }
   }
   let x;

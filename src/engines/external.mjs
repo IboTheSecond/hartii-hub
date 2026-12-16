@@ -4,7 +4,7 @@ import { existsSync, statSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { Engine, findNativeBin } from './engine.mjs';
 import { spawnTracked, stopTracked, lineSplitter, runCollect } from '../proc.mjs';
-import { parseXmrigLine, parseXmrigSummary, parseGpuMinerLine } from '../rig/parsers.mjs';
+import { parseXmrigLine, parseXmrigSummary, parseGpuMinerLine, parseHartiiKawpowStatus } from '../rig/parsers.mjs';
 import { validateMoneroAddress, validatePool, validateQuaiAddress } from '../config.mjs';
 import { maskAddr, maskInText } from '../format.mjs';
 
@@ -118,16 +118,19 @@ export class XmrigEngine extends ExternalMiner {
 
 /** KawPoW GPU miner: auto-discovers pure-Rust hartii-kawpow (Vulkan compute) or uses a user-configured executable. */
 const isHartiiKawpow = (p) => /(?:^|[\\/])hartii-kawpow(?:\.exe)?$/i.test(String(p || ''));
+export function discoverKawpowBin(cfg) {
+  const explicit = cfg?.rig?.gpuMiner?.path || process.env.HARTII_KAWPOW_BIN || '';
+  if (explicit) return explicit;
+  return findNativeBin('', ['hartii-kawpow'], ['hartii-kawpow', 'hartii-kawpow-gpu-20261215']) || '';
+}
 export class GpuMinerEngine extends ExternalMiner {
-  constructor(deps) { super('gpuminer', 'gpu', deps); this.candidate = null; }
+  constructor(deps) { super('gpuminer', 'gpu', deps); this.candidate = null; this.httpPort = 0; this.subgroupShuffle = null; this.epoch = null; }
   secrets() { return []; }
   setCandidate(c) { this.candidate = c || null; }
   parseLine(l) { return parseGpuMinerLine(l); }
   resolvedPath() {
-    const c = this.getConfig();
-    const explicit = this.candidate?.path || c.rig.gpuMiner.path || process.env.HARTII_KAWPOW_BIN || '';
-    if (explicit) return explicit;
-    return findNativeBin('', ['hartii-kawpow'], ['hartii-kawpow', 'hartii-kawpow-gpu-20261215']) || '';
+    if (this.candidate?.path) return this.candidate.path;
+    return discoverKawpowBin(this.getConfig());
   }
   label() { return isHartiiKawpow(this.resolvedPath()) ? 'hartii-kawpow (Rust Vulkan)' : 'external, user-installed'; }
   spec() {
@@ -138,11 +141,33 @@ export class GpuMinerEngine extends ExternalMiner {
     const port = q.kawpowPort || 3335;
     const hostPort = `127.0.0.1:${port}`;
     const pool = `stratum+tcp://${hostPort}`;
+    this.httpPort = 0;
     if (isHartiiKawpow(path) && !this.candidate?.args) {
-      return { ok: true, path, args: ['mine', '--pool', hostPort, '--user', `${payee}.gpu1`, '--pass', 'x', '--json'], pool };
+      const args = ['mine', '--pool', hostPort, '--user', `${payee}.gpu1`, '--pass', 'x', '--json'];
+      if (q.lockByte > 0) args.push('--lock', String(q.lockByte));
+      if (q.autoSellFloorBps > 0) args.push('--floor', String(q.autoSellFloorBps));
+      const hp = Number(c.rig?.kawpowHttpPort ?? 18082);
+      if (hp > 0) { this.httpPort = hp; args.push('--http-port', String(hp)); }
+      return { ok: true, path, args, pool };
     }
     const sub = (a) => String(a).replaceAll('{pool}', pool).replaceAll('{user}', `${payee}.gpu1`).replaceAll('{pass}', 'x');
     return { ok: true, path, args: (this.candidate?.args || c.rig.gpuMiner.args).map(sub), pool };
+  }
+  async poll() {
+    if (!this.proc || !this.httpPort) return;
+    try {
+      const r = await fetch(`http://127.0.0.1:${this.httpPort}/status`, { signal: AbortSignal.timeout(800) });
+      const s = parseHartiiKawpowStatus(await r.json());
+      if (!s) return;
+      this.version = s.version ?? this.version;
+      this.pool = s.pool ?? this.pool;
+      this.subgroupShuffle = s.subgroupShuffle;
+      this.epoch = s.epoch;
+      if (s.accepted > this.accepted) this.lastShareAt = this.now();
+      this.accepted = s.accepted;
+      this.rejected = s.rejected;
+      if (s.hashrate > 0) { this.hashrate = s.hashrate; this.setState('running'); }
+    } catch { /* HTTP API not up yet */ }
   }
 }
 export { maskAddr };

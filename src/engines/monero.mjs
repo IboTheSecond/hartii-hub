@@ -2,6 +2,7 @@
 import { Engine, findCli, findNativeBin } from './engine.mjs';
 import { spawnTracked, stopTracked, lineSplitter, runCollect } from '../proc.mjs';
 import { parseRandomxLine, parseRandomxBench } from '../parse.mjs';
+import { parseHartiiRxStatus } from '../rig/parsers.mjs';
 import { validateMoneroAddress, validatePool, validateInt } from '../config.mjs';
 import { maskInText, maskAddr } from '../format.mjs';
 
@@ -28,18 +29,45 @@ export class MoneroEngine extends Engine {
     if (!this.cli()) return { ok: false, reason: 'hartii-rx not found: build hartii-randomx (cargo build --release) or set paths.randomxCli / HARTII_RX_BIN' };
     return { ok: true };
   }
-  args() {
+  args(target = '') {
     const m = this.getConfig().monero;
     const a = ['mine', '--pool', m.pool, '--wallet', m.wallet, '--threads', String(m.threads)];
     if (m.minutes > 0) a.push('--minutes', String(m.minutes));
     if (m.mode === 'light') a.push('--light');
     if (m.diff) a.push('--diff', String(m.diff));
     if (m.tls) a.push('--tls');
+    this.httpPort = 0;
+    if (!isJsScript(target) && Number(m.httpPort) > 0) {
+      this.httpPort = Number(m.httpPort);
+      a.push('--http-port', String(this.httpPort));
+    }
     return a;
   }
 
   #spawnSpec(target, args) {
     return isJsScript(target) ? { bin: this.nodeBin(), argv: [target, ...args] } : { bin: target, argv: args };
+  }
+
+  async poll() {
+    if (!this.proc || !this.httpPort) return;
+    try {
+      const r = await fetch(`http://127.0.0.1:${this.httpPort}/status`, { signal: AbortSignal.timeout(800) });
+      const s = parseHartiiRxStatus(await r.json());
+      if (!s) return;
+      if (s.accepted > this.accepted) this.lastShareAt = this.now();
+      Object.assign(this, {
+        accepted: s.accepted,
+        rejected: s.rejected,
+        height: s.height ?? this.height,
+        diff: s.diff ?? this.diff,
+        largePages: s.largePages,
+      });
+      if (s.hashrate > 0) {
+        this.hashrate = s.hashrate;
+        this.phase = 'mining';
+        this.setState('running');
+      }
+    } catch { /* HTTP API not up yet */ }
   }
 
   async start() {
@@ -49,7 +77,8 @@ export class MoneroEngine extends Engine {
     const cfg = this.getConfig(), m = cfg.monero;
     this.reset(); this.lastError = null; this.stopping = false;
     Object.assign(this, { threads: m.threads, mode: m.mode, pool: m.pool });
-    const { bin, argv } = this.#spawnSpec(this.cli(), this.args());
+    const target = this.cli();
+    const { bin, argv } = this.#spawnSpec(target, this.args(target));
     this.cmd = maskInText(`${bin} ${argv.join(' ')}`, this.secrets());
     let child;
     try { child = spawnTracked(bin, argv, { lowPriority: !!this.getConfig().rig?.lowPriority }); } catch (e) { return { ok: false, reason: `could not start: ${e.message}` }; }

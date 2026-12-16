@@ -23,6 +23,7 @@ export function buildQuaiArgs(cfg) {
   if (q.hathor === false) a.push('--no-hathor');
   if (q.scrypt === false) a.push('--no-scrypt');
   if (q.kawpow === false) a.push('--no-kawpow');
+  if (q.unlockDesk) a.push('--unlock-desk', q.unlockDesk);
   return a;
 }
 

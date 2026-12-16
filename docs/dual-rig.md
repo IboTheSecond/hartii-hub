@@ -1,6 +1,8 @@
 # Dual rig: GPU mines Quai, CPU mines Monero
 
-Design for `hartii-hub rig` (hub 0.2.0). Written before the code, critically. Status of every number is marked: **sourced** (URL or report, date), **repo** (read from our own code/README), **measured** (our own run, labelled with the machine), **estimate** (reasoned, +-50%, never presented as fact).
+Design for `hartii-hub rig` (written at hub 0.2.0, updated for **hub 0.5.0** pure-Rust engines). Status of every number is marked: **sourced** (URL or report, date), **repo** (read from our own code/README), **measured** (our own run, labelled with the machine), **estimate** (reasoned, +-50%, never presented as fact).
+
+> **0.5.0 pure-Rust update (`2026-12-16`):** Since 0.3.0–0.5.0, both compute engines are 100% pure-Rust zero-dependency native binaries auto-discovered by `hartii-hub`: **`hartii-rx` v1.2.0** (x86-64 JIT with dead-`CFROUND` elimination, speculative DRAM prefetch, 256-bit VAES & 2 MiB HugePages — replacing the early 100 H/s JS/WASM prototype described in the historical 0.2.0 design notes below) and **`hartii-kawpow` v0.4.0** (Vulkan SPIR-V compute with exact 16.000 KiB single-barrier `subgroupShuffleXor` reduction and device-adaptive 2 GiB DAG descriptors), fronted by **`hartii-miner` v0.7.0** (`hartii-sha` hardware SHA-NI / 8-way AVX2 + `UnlockDesk` burn-guard). Historical 0.2.0 WASM/external-only baselines below are retained for engineering auditability.
 
 Source reports (local, 2026-12-14/15): `reports/merge-mining-stack-20261214/{double-profit,wide-search,pearl-quai}.md` (read-only research, prices from CoinGecko, Kryptex device pages and WhatToMine, all read 2026-12-14) and `reports/mining-bench-20261215/results.jsonl` (our own bench on the owner's laptop).
 

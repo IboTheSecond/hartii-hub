@@ -47,6 +47,7 @@ export class Hub extends EventEmitter {
     this.sys = this.sampler.sample();
     push(this.hist.cpu, this.sys.cpuPct, HIST); push(this.hist.mem, this.sys.memUsedPct, HIST);
     await this.engines.quai.poll().catch(() => {});
+    await this.engines.monero.poll?.().catch(() => {});
     const q = this.engines.quai.view(), m = this.engines.monero.view();
     push(this.hist.quai, q.data?.fresh ? q.data.hashrate.total : 0, HIST);
     const rv = this.rig?.running ? this.rig.view().roles : null;

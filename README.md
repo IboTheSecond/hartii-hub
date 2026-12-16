@@ -1,17 +1,17 @@
 # hartii-hub
 
-**0.4.0 dual-rig (100% pure-Rust engines)**: a discrete GPU mines Quai (KawPoW via `hartii-kawpow` v0.2.0) while the CPU mines Monero (RandomX via `hartii-rx` v1.1.0), orchestrated from one terminal with a resource plan, thermal/battery guards, and a GPU profit switcher.
+**0.5.0 dual-rig (100% pure-Rust engines)**: a discrete GPU mines Quai (KawPoW via `hartii-kawpow` v0.4.0, exact 16 KiB single-barrier `subgroupShuffleXor` Vulkan compute) while the CPU mines Monero (RandomX via `hartii-rx` v1.2.0, x86-64 JIT with speculative DRAM prefetch, dead-`CFROUND` elimination, 256-bit VAES & 2 MiB HugePages), fronted by `hartii-miner` v0.7.0 (`hartii-sha` hardware SHA-NI/AVX2 + LMT `UnlockDesk` burn-guard) and orchestrated from one terminal with a resource plan, localhost HTTP `/status` telemetry, thermal/battery guards, and a GPU profit switcher.
 
-## Example Dual-Rig Output (approximate)
+## Example Dual-Rig Gross Output (chain-verifiable, before electricity)
 
-Because GPU KawPoW and CPU RandomX run on separate silicon, dual mining captures both streams on the same machine. Alleged/approximate gross figures below use reference spot rates (~$0.0053/QUAI, ~$0.0235/kH·day XMR) and vary with network difficulty and market prices:
+Because GPU KawPoW and CPU RandomX run on separate silicon (VRAM bandwidth vs L3 cache), dual mining captures both streams simultaneously on one desktop. Figures below are computed directly from live Cyprus-1 & Monero network parameters (`2026-12-16`: KawPoW workshare target `~6.15e11` hashes, `~6.24 QUAI/share`, spot `~$0.0053/QUAI`, Lock-3 LMT mint bonus `+20.05%` = `~7.49 QUAI/share` face; Monero `~$0.0235/kH·day` @ `~$352/XMR`) and move continuously with difficulty and spot prices:
 
-| Example Rig (GPU + CPU) | GPU-Only (Quai KawPoW) | CPU-Only (Monero RandomX) | Dual-Rig Daily / Weekly / Monthly (approx.) | Dual vs GPU-Only | Dual vs CPU-Only |
+| Example Rig (GPU + CPU) | GPU-Only (Quai KawPoW) | CPU-Only (Monero RandomX) | Dual-Rig Gross Daily / Monthly (approx.) | Dual vs GPU-Only | Dual vs CPU-Only |
 |---|---|---|---|---|---|
-| RTX 4070 (~25 MH/s) + Ryzen 7 7700X (~10.5 kH/s) | ~$0.45 / day | ~$0.25 / day | **~$0.70 / day · ~$4.90 / wk · ~$21.00 / mo** | **+55%** | **+180%** |
-| RTX 4090 (~55 MH/s) + Ryzen 9 7950X (~21.0 kH/s) | ~$1.00 / day | ~$0.49 / day | **~$1.49 / day · ~$10.43 / wk · ~$44.70 / mo** | **+49%** | **+204%** |
+| RTX 4070 (~25 MH/s) + Ryzen 7 7700X (~10.5 kH/s) | **~21.9 QUAI/d** (~$0.12/d unlocked · ~26.3 QUAI ≈ $0.14/d Lock-3 LMT) | **~0.00071 XMR/d** (~$0.25/d) | **~$0.37–$0.39 / day · ~$11.10–$11.70 / mo** | **+208% to +225%** | **+48% to +56%** |
+| RTX 4090 (~55 MH/s) + Ryzen 9 7950X (~21.0 kH/s) | **~48.2 QUAI/d** (~$0.26/d unlocked · ~57.9 QUAI ≈ $0.31/d Lock-3 LMT) | **~0.00140 XMR/d** (~$0.49/d) | **~$0.75–$0.80 / day · ~$22.50–$24.00 / mo** | **+188% to +208%** | **+53% to +63%** |
 
-*(Gross output estimates before local electricity; run `hartii-hub rig plan` with your own `usdPerKwh` for net figures on your hardware.)*
+*(Critical electricity note: these are **gross** token/USD yields before wall power. At `$0.12/kWh`, KawPoW GPU power exceeds spot QUAI revenue unless heat is reused or you mine for QUAI accumulation/upside — e.g., `26.3 QUAI/d` on an RTX 4070 equals `$2.63/d` if QUAI trades at `$0.10`. Always run `hartii-hub rig plan` with your actual `usdPerKwh` for net margin.)*
 
 One terminal for the Hartii miners: the **Quai** miner ([hartii-miner](../hartii-miner-oss)) and the **Monero** miner ([hartii-randomx](../hartii-randomx)), in one cypherpunk screen with a hint of camel. MIT, zero dependencies, Node 20+. Windows Terminal, PowerShell and Linux.
 
@@ -67,7 +67,7 @@ hartii-hub rig start [--seconds N] [--force]   # Quai front + GPU miner + CPU en
 hartii-hub rig stop                # kills only the pids recorded in ~/.hartii-hub/rig.json
 ```
 
-Our own engines (hartii-randomx for the CPU, hartii-miner as the Quai front) need no downloads. There is no GPU hasher of ours: the GPU always needs a KawPoW miner you install yourself, and you may also use XMRig for the CPU. The hub never downloads or bundles binaries; you set the path (Settings, section Rig), it checks the file exists, shows the version and labels it "external, user-installed". Guards: pause on battery, GPU/CPU temperature cutoffs with a cool-down, crash restart with backoff (gives up after repeated crashes), below-normal priority.
+Our own zero-dependency pure-Rust engines (`hartii-rx` v1.2+ for CPU RandomX, `hartii-kawpow` v0.4+ for Vulkan GPU KawPoW, and `hartii-miner` v0.7+ with `hartii-sha` as the Quai Stratum front) are auto-discovered from sibling checkouts, environment variables (`HARTII_RX_BIN`, `HARTII_KAWPOW_BIN`, `HARTII_MINER_CLI`), or `PATH`. You may also point the hub at external user-installed binaries (XMRig, T-Rex, lolMiner, kawpowminer); the hub never downloads or bundles binaries, validates that the path exists, probes `--version`, polls structured localhost `/status` JSON when available, and labels external miners `"external, user-installed"`. Guards: pause on battery, GPU/CPU temperature cutoffs with a cool-down, crash restart with backoff (gives up after repeated crashes), below-normal priority.
 
 ## Config
 
@@ -81,6 +81,6 @@ Our own engines (hartii-randomx for the CPU, hartii-miner as the Quai front) nee
 
 `npm test` (node --test). Parsers are tested against output captured from the real engines (`test/fixtures`: a real hartii-miner 0.4.2 status snapshot, its self-test output, a real hartii-randomx bench run, and its profit function). Adapters run against fake engines with the same CLI contract (`test/helpers`), including grandchild-process cleanup, hub crash cleanup and a keyboard-driven TUI session on a fake TTY. `npm run snapshots` regenerates `docs/screens`; a test fails if they go stale.
 
-## Not wired yet
+## Known limits & roadmap
 
-Dual rig: no GPU hasher of our own; XMRig and GPU-miner parsers were built from their documentation and fixtures, not from real binaries; no pause-on-user-activity; no CPU temperature on Windows; the switcher has live data for Quai KawPoW only (other coins are numbers you enter). Earlier: see the report in the commit history of this repo's first release: auto-reconnect for hartii-randomx (the engine exits when the pool drops), Quai pool-mode status page live-tested only against fakes, on-disk log persistence, mouse input, macOS thermals.
+Dual rig: third-party XMRig and external GPU-miner stdout parsers were built from their documentation and fixtures (whereas `hartii-rx`, `hartii-kawpow`, and `hartii-miner` poll structured localhost JSON `/status` endpoints directly); no pause-on-user-activity; no CPU temperature on Windows; the GPU profit switcher has live on-chain data for Quai KawPoW only (alternative GPU coins are manual entries in `rig.gpuCandidates`); no mouse input or macOS thermals yet.

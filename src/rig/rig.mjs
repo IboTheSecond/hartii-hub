@@ -86,7 +86,9 @@ export class Rig extends EventEmitter {
     if (!this.running || this.ticking) return;
     this.ticking = true;
     try {
-      await this.hub.engines.quai.poll().catch(() => {}); await this.cpuEngine().poll?.().catch(() => {});
+      await this.hub.engines.quai.poll().catch(() => {});
+      await this.cpuEngine().poll?.().catch(() => {});
+      await this.gpuMiner.poll?.().catch(() => {});
       const r = this.cfg.rig, t = this.now();
       // battery
       if (r.pauseOnBattery) {

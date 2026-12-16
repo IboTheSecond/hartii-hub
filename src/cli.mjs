@@ -9,7 +9,8 @@ import { renderText, loadScreens, defaultUi } from './ui/frame.mjs';
 import { renderSnapshot } from './snapshots.mjs';
 import { colorDepth } from './theme.mjs';
 import { clockStr, tilde } from './format.mjs';
-import { findCli } from './engines/engine.mjs';
+import { findCli, findNativeBin } from './engines/engine.mjs';
+import { discoverKawpowBin, probeExecutable } from './engines/external.mjs';
 import { realDetect, evaluateEligibility } from './rig/detect.mjs';
 import { planRig } from './rig/plan.mjs';
 import { killPidTreeSync } from './proc.mjs';
@@ -203,11 +204,34 @@ async function doctor(args) {
   add('Node.js', major >= 20 ? 'ok' : 'fail', `v${process.versions.node}${major >= 20 ? '' : ' is too old, hartii-hub needs Node 20+'}`);
   let cfg; const file = args.config || configPath();
   try { cfg = loadConfig(file); add('Config', 'ok', existsSync(file) ? tilde(file) : `${tilde(file)} (not written yet: defaults in use)`); } catch (e) { add('Config', 'fail', e.message); cfg = loadConfig('/nonexistent'); }
-  for (const [label, key, sib, env] of [['hartii-miner (Quai)', 'quaiCli', ['hartii-miner-oss', 'hartii-miner'], 'HARTII_MINER_CLI'], ['hartii-randomx (Monero)', 'randomxCli', ['hartii-randomx'], 'HARTII_RANDOMX_CLI']]) {
-    const p = findCli(cfg.paths[key], sib);
-    let ver = ''; if (p) { try { ver = ` v${JSON.parse(readFileSync(join(dirname(p), '..', 'package.json'), 'utf8')).version}`; } catch { /* no package.json next to it */ } }
-    add(label, p ? 'ok' : 'warn', p ? `${tilde(p)}${ver}` : `not found: set paths.${key} in ${tilde(file)} or ${env}`);
+  const quaiPath = findCli(cfg.paths.quaiCli, ['hartii-miner-oss', 'hartii-miner']);
+  let quaiVer = '';
+  if (quaiPath) {
+    try { quaiVer = ` v${JSON.parse(readFileSync(join(dirname(quaiPath), '..', 'package.json'), 'utf8')).version}`; } catch { /* ignore */ }
+    const shaExe = process.platform === 'win32' ? 'hartii-sha.exe' : 'hartii-sha';
+    const shaCandidate = join(dirname(quaiPath), '..', 'native-sha', 'target', 'release', shaExe);
+    if (existsSync(shaCandidate)) quaiVer += ' (+ native hartii-sha SIMD)';
   }
+  add('hartii-miner (Quai)', quaiPath ? 'ok' : 'warn', quaiPath ? `${tilde(quaiPath)}${quaiVer}` : `not found: set paths.quaiCli in ${tilde(file)} or HARTII_MINER_CLI`);
+
+  const rxExplicit = cfg.paths.randomxCli || process.env.HARTII_RX_BIN || '';
+  const rxPath = rxExplicit
+    ? (findNativeBin(rxExplicit, [], []) || findCli(rxExplicit, []))
+    : (findNativeBin('', ['hartii-rx'], ['hartii-randomx', 'hartii-randomx-wt-native-20261215']) || findCli('', ['hartii-randomx']));
+  let rxDetail = `not found: build hartii-randomx (cargo build --release) or set paths.randomxCli / HARTII_RX_BIN`;
+  if (rxPath) {
+    const pr = /\.(m?js|cjs)$/i.test(rxPath) ? { version: null } : await probeExecutable(rxPath);
+    rxDetail = `${tilde(rxPath)}${pr.version ? ` v${pr.version}` : ''} (pure-Rust x86-64 JIT)`;
+  }
+  add('hartii-rx (Monero CPU)', rxPath ? 'ok' : 'warn', rxDetail);
+
+  const kpPath = discoverKawpowBin(cfg);
+  let kpDetail = 'not found: build hartii-kawpow (cargo build --release) or set rig.gpuMiner.path / HARTII_KAWPOW_BIN';
+  if (kpPath) {
+    const pr = await probeExecutable(kpPath);
+    kpDetail = `${tilde(kpPath)}${pr.version ? ` v${pr.version}` : ''}`;
+  }
+  add('hartii-kawpow (GPU)', kpPath ? 'ok' : 'warn', kpDetail);
   add('Quai payout address', cfg.quai.address ? 'ok' : 'warn', cfg.quai.address ? 'set' : 'not set (the Quai engine will not start without it)');
   add('Monero wallet', cfg.monero.wallet ? 'ok' : 'warn', cfg.monero.wallet ? 'set' : 'not set (the Monero engine will not start without it)');
   add('Quai dry run', cfg.quai.dryRun ? 'ok' : 'warn', cfg.quai.dryRun ? 'on: nothing is submitted' : 'OFF: live submissions');
