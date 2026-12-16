@@ -118,7 +118,7 @@ function earningsCard(ctx, x, y, w, h) {
   else row++;
   if (m.running && m.secPerShare) line('XMR', S.xmr, `engine reports no earnings. Expect 1 share per ${m.secPerShare.toFixed(0)} s at diff ${m.diff}.`, S.ink);
   else line('XMR', S.xmr, m.running ? 'no stats yet (the engine prints every 15 s)' : 'n/a: start the Monero miner', S.muted);
-  line('', S.muted, 'pools pay above a minimum: years at JS speed. Proof of work, not income.', S.muted);
+  line('', S.muted, 'pools pay above a minimum threshold; proof of work, not fixed income.', S.muted);
 }
 
 function eventsCard(ctx, x, y, w, h) {
@@ -135,7 +135,7 @@ function eventsCard(ctx, x, y, w, h) {
 
 export default {
   id: 'dash',
-  hints: () => [['2', 'quai'], ['3', 'monero'], ['4', 'bench'], ['5', 'logs'], ['6', 'settings'], ['7', 'help']],
+  hints: () => [['2', 'quai'], ['3', 'monero'], ['4', 'bench'], ['5', 'logs'], ['6', 'settings'], ['7', 'help'], ['8', 'rig']],
   render(ctx, r) {
     const { w } = r;
     if (w >= 100) {

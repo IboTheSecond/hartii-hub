@@ -40,29 +40,29 @@ export function demoView({ scenario = 'mining', now = DEMO_NOW, cores = 12 } = {
 
   const building = scenario === 'building';
   const monero = scenario === 'idle' ? idleMonero(cfg) : {
-    id: 'monero', state: building ? 'building' : 'running', pid: 20488, running: true, phase: building ? 'dataset' : 'mining', datasetPct: building ? 61 : 100, datasetSecs: building ? 912 : 1498,
-    hashrate: building ? 0 : 12.4, accepted: building ? 0 : 7, rejected: 0, height: 3412345, diff: 1000, secPerShare: building ? null : 80.6, lastShareAt: building ? null : now - 1200, threads: 10, mode: 'full', pool: cfg.monero.pool,
-    lastError: null, startedAt: now - (building ? 940 : 5300) * 1000, uptimeSec: building ? 940 : 5300, cmdline: `node cli.mjs mine --pool ${cfg.monero.pool} --wallet 4DemoD...DeDe --threads 10`,
+    id: 'monero', state: building ? 'building' : 'running', pid: 20488, running: true, phase: building ? 'dataset' : 'mining', datasetPct: building ? 61 : 100, datasetSecs: building ? 4 : 7,
+    hashrate: building ? 0 : 985.4, accepted: building ? 0 : 7, rejected: 0, height: 3412345, diff: 10000, secPerShare: building ? null : 10.2, lastShareAt: building ? null : now - 1200, threads: 10, mode: 'full', pool: cfg.monero.pool,
+    lastError: null, startedAt: now - (building ? 4 : 5300) * 1000, uptimeSec: building ? 4 : 5300, cmdline: `hartii-rx mine --pool ${cfg.monero.pool} --wallet 4DemoD...DeDe --threads 10`,
   };
   const quai = scenario === 'idle' ? { id: 'quai', state: 'stopped', pid: null, running: false, external: false, data: null, lastError: null, tools: {}, lastShareAt: null, cpuThreads: 0, mode: 'solo', dryRun: true, cmdline: '' }
     : { id: 'quai', state: 'running', pid: 18344, running: true, external: false, data: qdata, lastError: null, startedAt: now - 5412000, tools: {}, lastShareAt: building ? now - 9000 : now - 1700, cpuThreads: 0, mode: 'solo', dryRun: true, cmdline: `node cli.mjs start --plain --mode solo --quai ${DEMO_QUAI} --host 127.0.0.1 --dry-run` };
 
   const t = (m, s) => now - (m * 60 + s) * 1000;
-  const events = scenario === 'idle' ? [{ t: t(0, 4), src: 'hub', level: 'info', text: 'hartii-hub 0.1.0 ready. Nothing is running.' }] : [
-    { t: t(41, 12), src: 'hub', level: 'info', text: 'hartii-hub 0.1.0 ready. Dry run is on for Quai.' },
+  const events = scenario === 'idle' ? [{ t: t(0, 4), src: 'hub', level: 'info', text: 'hartii-hub 0.5.0 ready. Nothing is running.' }] : [
+    { t: t(41, 12), src: 'hub', level: 'info', text: 'hartii-hub 0.5.0 ready. Dry run is on for Quai.' },
     { t: t(40, 2), src: 'quai', level: 'info', text: 'Quai started: solo mode, DRY RUN (nothing is submitted), payout 0x0012...5678' },
     { t: t(39, 51), src: 'quai', level: 'info', text: 'Quai: engine is up, status is flowing' },
     { t: t(33, 20), src: 'quai', level: 'info', text: 'Quai: worker connected: rig1 (192.168.1.40) on sha' },
     { t: t(18, 9), src: 'monero', level: 'info', text: building ? 'Monero started: full mode, 10 threads, pool.supportxmr.com:3333, wallet 4DemoD...DeDe' : 'Monero started: full mode, 10 threads, wallet 4DemoD...DeDe' },
     ...(building ? [{ t: t(1, 3), src: 'monero', level: 'info', text: 'Monero: logged in to the pool' }] : [
-      { t: t(16, 40), src: 'monero', level: 'info', text: 'Monero: dataset ready in 1498 s, hashing' },
+      { t: t(16, 40), src: 'monero', level: 'info', text: 'Monero: dataset ready in 6.4 s, hashing (VAES JIT)' },
       { t: t(6, 31), src: 'monero', level: 'good', text: 'Monero: share accepted (6 ok / 0 rejected)' },
       { t: t(1, 20), src: 'monero', level: 'good', text: 'Monero: share accepted (7 ok / 0 rejected)' }]),
     { t: t(0, 22), src: 'quai', level: 'info', text: 'Quai: worker connected: gpu1 (192.168.1.42) on kawpow' },
     { t: t(0, 3), src: 'quai', level: 'warn', text: 'Quai: SHA-256 share rejected (stale) from bitaxe1' },
   ];
   const logs = events.map((e) => ({ ...e, text: `* ${e.text}` }));
-  if (scenario !== 'idle') for (let i = 0; i < 24; i++) logs.push({ t: t(0, 60 - i * 2), src: i % 3 === 0 ? 'monero' : 'quai', level: 'info', text: i % 3 === 0 ? `[${new Date(t(0, 60 - i * 2)).toISOString().slice(11, 19)}] 12.${30 + i} H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at diff 1000` : ['Hartii Miner 0.4.2 (MIT, open source, no fee on Quai)', '  Quai: your hash earns Quai paid to 0x0012...5678', 'SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335', 'worker connected: rig1 (192.168.1.40) on sha'][i % 4] });
+  if (scenario !== 'idle') for (let i = 0; i < 24; i++) logs.push({ t: t(0, 60 - i * 2), src: i % 3 === 0 ? 'monero' : 'quai', level: 'info', text: i % 3 === 0 ? `[${new Date(t(0, 60 - i * 2)).toISOString().slice(11, 19)}] ${(985 + i * 0.3).toFixed(1)} H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff 10000` : ['Hartii Miner 0.7.0 (MIT, open source, no fee on Quai)', '  Quai: your hash earns Quai paid to 0x0012...5678', 'SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335', 'worker connected: rig1 (192.168.1.40) on sha'][i % 4] });
   logs.sort((a, b) => a.t - b.t);
 
   const bench = parseRandomxBench(fx('randomx-bench.txt'));
@@ -79,7 +79,7 @@ export function demoView({ scenario = 'mining', now = DEMO_NOW, cores = 12 } = {
   return {
     now, demo: true, cfg, quai, monero, laptop: 'laptop', cpuModel: bench.cpu, running: scenario === 'idle' ? [] : ['Quai miner', 'Monero miner'],
     sys: scenario === 'idle' ? { cpuPct: 7, memTotal: 15.7 * 2 ** 30, memFree: 8.1 * 2 ** 30, memUsedPct: 48, tempC: null, cores } : { cpuPct: building ? 94 : 83, memTotal: 15.7 * 2 ** 30, memFree: building ? 1.9 * 2 ** 30 : 5.8 * 2 ** 30, memUsedPct: building ? 88 : 63, tempC: null, cores },
-    hist: { cpu: wave(120, mining ? 70 : 6, mining ? 18 : 3, 1), mem: wave(120, mining ? 62 : 48, 4, 2), quai: mining ? wave(120, 2.5e12, 3e11, 3) : [], monero: mining && !building ? wave(120, 12, 1.2, 4) : [], gpu: [] },
+    hist: { cpu: wave(120, mining ? 70 : 6, mining ? 18 : 3, 1), mem: wave(120, mining ? 62 : 48, 4, 2), quai: mining ? wave(120, 2.5e12, 3e11, 3) : [], monero: mining && !building ? wave(120, 985, 24, 4) : [], gpu: [] },
     events, logs, tools, bench: { running: null, history }, paths: { quai: '../hartii-miner-oss/src/cli.mjs', monero: '../hartii-randomx/src/cli.mjs' },
   };
 }

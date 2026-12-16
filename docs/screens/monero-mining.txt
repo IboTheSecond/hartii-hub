@@ -1,17 +1,17 @@
 ───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
   ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.5.0                                                 DEMO DATA: nothing is running
   ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
-  ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  12.40 H/s                            cpu 83%  ram 63%
+  ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  985.40 H/s                           cpu 83%  ram 63%
   1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP   8 RIG           tab/←→ switch  1-8 jump  q quit
 ╭─ CONFIG ───────────────────────────────────────────────────────╮╭─ ENGINE ─────────────────────────────── pid 20488 ─╮
 │·▸ Wallet address             4DemoD...moDe                     ││·● RUNNING       up 1h28m                           │
 │   Your own Monero address. The hub never invents one. Shown m… ││                                                    │
-│·  Pool (host:port)           pool.supportxmr.com:3333          ││·12.4 H/s      ▇▇▇▇▇▇▇▇▇▇▆▅▅▅▄▄▄▅▅▆▇▇█████▇▇▇▇▇▇███ │
+│·  Pool (host:port)           pool.supportxmr.com:3333          ││·985 H/s       █████████▇▇▇▇▇▇▇▇▇▇▇████████████████ │
 │                                                                ││                                                    │
 │·  Threads                    ████████████████▋░░░ 10/12        ││·shares      7 accepted   0 rejected                │
 │                                                                ││ height      3412345                                │
-│·  Mode                       full                              ││·difficulty  1000                                   │
-│                                                                ││ expected    1 share per 81 s                       │
+│·  Mode                       full                              ││·difficulty  10000                                  │
+│                                                                ││ expected    1 share per 10 s                       │
 │·  Time limit (minutes, 0 =…  0                                 ││·last share  1 s ago                                │
 │                                                                ││ pool        pool.supportxmr.com:3333               │
 │·  Fixed difficulty (option…  -                                 ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   │
@@ -23,14 +23,14 @@
 │·● connect    ● cache 256 MiB    ● dataset 2 GiB    ● hashing                                                         │
 │                                                                                                                      │
 │·██████████████████████████████████████████████████████████████████████████████████████████████████████ 100%          │
-│ dataset ready after 24m58s; the full 2 GiB is shared by all 10 threads                                               │
+│ dataset ready after 7s; the full 2 GiB is shared by all 10 threads                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ ENGINE OUTPUT ────────────────────────────────────────────────────────── masked: your wallet never appears in full ─╮
-│·18:03:30  [18:03:30] 12.39 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at diff 1000    │
-│ 18:03:36  [18:03:36] 12.42 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at diff 1000    │
-│·18:03:42  [18:03:42] 12.45 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at diff 1000    │
-│ 18:03:48  [18:03:48] 12.48 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at diff 1000    │
-│·18:03:54  [18:03:54] 12.51 H/s | shares 7 ok / 0 rejected | height 3412345 | ~80.60 s/share expected at diff 1000    │
+│·18:03:30  [18:03:30] 987.7 H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff 10000    │
+│ 18:03:36  [18:03:36] 988.6 H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff 10000    │
+│·18:03:42  [18:03:42] 989.5 H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff 10000    │
+│ 18:03:48  [18:03:48] 990.4 H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff 10000    │
+│·18:03:54  [18:03:54] 991.3 H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff 10000    │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  ● running: Quai miner, Monero miner
  s stop  up/dn select  enter edit  ←→ adjust  +/- threads  m full/light  b bench                                q quit

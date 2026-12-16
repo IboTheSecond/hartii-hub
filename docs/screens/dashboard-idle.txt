@@ -17,7 +17,7 @@
 │·cpu █▋░░░░░░░░░░░░░░░░░░░░░░   7%          ││·QUAI    n/a: start the Quai miner (or run profit on the Quai tab)      │
 │ ram ███████████▌░░░░░░░░░░░░  48%          ││                                                                        │
 │·load ▁▁▁▁▁▁▁▁▁▁▁▂▂▂▂▂▂▂▂▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ││·XMR     n/a: start the Monero miner                                    │
-│ temp  n/a: Node cannot read it on this OS  ││         pools pay above a minimum: years at JS speed. Proof of work, … │
+│ temp  n/a: Node cannot read it on this OS  ││         pools pay above a minimum threshold; proof of work, not fixed… │
 │·cpu   12 threads, laptop                   ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   │
 │ guard on                                   ││                                                                        │
 ╰────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────╯
@@ -30,7 +30,7 @@
 │                                                                                                                      │
 │·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
 │                                                                                                                      │
-│·18:04:08  hub    hartii-hub 0.1.0 ready. Nothing is running.                                                         │
+│·18:04:08  hub    hartii-hub 0.5.0 ready. Nothing is running.                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  ○ nothing running. Start an engine from its tab (s). Dry run is on by default for Quai.
- 2 quai  3 monero  4 bench  5 logs  6 settings  7 help                                                          q quit
+ 2 quai  3 monero  4 bench  5 logs  6 settings  7 help  8 rig                                                   q quit

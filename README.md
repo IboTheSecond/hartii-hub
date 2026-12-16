@@ -15,7 +15,7 @@ Because GPU KawPoW and CPU RandomX run on separate silicon (VRAM bandwidth vs L3
 
 One terminal for the Hartii miners: the **Quai** miner ([hartii-miner](../hartii-miner-oss)) and the **Monero** miner ([hartii-randomx](../hartii-randomx)), in one cypherpunk screen with a hint of camel. MIT, zero dependencies, Node 20+. Windows Terminal, PowerShell and Linux.
 
-The hub does not copy the engines. It drives their own CLIs as child processes, reads the `status.json` and status endpoint hartii-miner already writes, and parses what hartii-randomx prints.
+The hub does not bundle closed binaries. It drives the pure-Rust engines as child processes, polls structured localhost `/status` JSON telemetry from `hartii-rx`, `hartii-kawpow`, and `hartii-miner`, and cleans up the whole process tree on exit.
 
 ```
 node bin/hartii-hub.mjs            # the TUI (non-TTY: prints the dashboard once)
@@ -40,7 +40,7 @@ Text captures at 120x36, rendered by `hartii-hub --snapshot <screen>` from demo 
 | 7 | Help | [help](docs/screens/help.txt) |
 | 8 | RIG: GPU and CPU side by side, eligibility and plan, earnings, decision log | [rig](docs/screens/rig.txt), [laptop, not eligible](docs/screens/rig-laptop.txt) |
 
-Keys: `tab`/`shift+tab`/`1-7` switch screens; arrows move or adjust (left/right switch screens when nothing is adjustable); `enter` edits; `s` start/stop; `q` quits (asks first when something runs); `ctrl+c` quits at once. Everything the hub started is killed on quit, Ctrl+C, SIGTERM and crashes (whole process tree, `taskkill /T` on Windows).
+Keys: `tab`/`shift+tab`/`1-8` switch screens; arrows move or adjust (left/right switch screens when nothing is adjustable); `enter` edits; `s` start/stop; `q` quits (asks first when something runs); `ctrl+c` quits at once. Everything the hub started is killed on quit, Ctrl+C, SIGTERM and crashes (whole process tree, `taskkill /T` on Windows).
 
 ## Look
 
