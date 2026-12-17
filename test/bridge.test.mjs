@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Monotonic, pickDifficulty, toPayload, acceptKey, textFrame, readFrames, startB3Bridge } from '../src/bridge/b3js.mjs';
+
+const view = (over = {}) => ({ state: 'running', running: true, data: { fresh: true, uptimeSec: 120, hashrate: { total: 39_514_061.4 }, shares: { accepted: 12, rejected: 1 }, workers: [{ hashrate: 5, diff: 100 }, { hashrate: 30e6, diff: 4e9 }] }, ...over });
+const counters = () => ({ accepted: new Monotonic(), rejected: new Monotonic() });
+const SPEC_KEYS = ['hashrate', 'shares_accepted', 'shares_rejected', 'difficulty', 'hardware_errors', 'uptime_sec', 'running'];
+
+test('payload matches the B3JS wire format: numbers, required fields, running only while hashing', () => {
+  const p = toPayload(view(), counters(), { now: 0 });
+  assert.deepEqual(Object.keys(p).sort(), [...SPEC_KEYS].sort());
+  assert.deepEqual(p, { hashrate: 39514061, shares_accepted: 12, shares_rejected: 1, difficulty: 4e9, hardware_errors: 0, uptime_sec: 120, running: true });
+  for (const k of SPEC_KEYS.filter((k) => k !== 'running')) assert.equal(typeof p[k], 'number', k);
+});
+
+test('stale, stopped or missing status reports hashrate 0 and running false, keeping the counters', () => {
+  const c = counters();
+  toPayload(view(), c, { now: 0 });
+  for (const v of [view({ data: { ...view().data, fresh: false } }), view({ state: 'stopped', running: false }), { state: 'stopped', running: false, data: null }]) {
+    const p = toPayload(v, c, { now: 5000, bridgeStartedAt: 0 });
+    assert.equal(p.hashrate, 0); assert.equal(p.running, false); assert.equal(p.shares_accepted, 12); assert.equal(p.difficulty, 0);
+  }
+});
+
+test('an externally started hartii-miner counts as live', () => {
+  assert.equal(toPayload(view({ state: 'external', running: false }), counters()).running, true);
+});
+
+test('share counters stay monotonic when hartii-miner restarts and its counter resets', () => {
+  const m = new Monotonic();
+  assert.deepEqual([10, 12, 2, 5, 0, 3].map((v) => m.next(v)), [10, 12, 14, 17, 17, 20]);
+  assert.equal(new Monotonic().next(-4), 0);
+  assert.equal(new Monotonic().next(NaN), 0);
+});
+
+test('difficulty comes from the busiest worker', () => {
+  assert.equal(pickDifficulty([{ hashrate: 1, diff: 7 }, { hashrate: 9, diff: 3 }, { hashrate: 99, diff: 0 }]), 3);
+  assert.equal(pickDifficulty([]), 0);
+});
+
+test('payload never carries addresses or earnings', () => {
+  const v = view(); v.data.address = '0x00aa'; v.data.earnings = { quaiPerDay: 3 };
+  assert.doesNotMatch(JSON.stringify(toPayload(v, counters())), /0x00aa|quaiPerDay|earn/);
+});
+
+test('websocket helpers: RFC 6455 accept key, text frames, masked client frames', () => {
+  assert.equal(acceptKey('dGhlIHNhbXBsZSBub25jZQ=='), 's3pPLMBiTxaQ9kYGzzhZRbK+xOo='); // RFC 6455 section 1.3 example
+  assert.deepEqual([...textFrame('hi')], [0x81, 2, 0x68, 0x69]);
+  assert.deepEqual([...textFrame('x'.repeat(300)).subarray(0, 4)], [0x81, 126, 1, 44]);
+  const mask = [1, 2, 3, 4], body = Buffer.from('ping!');
+  const masked = Buffer.from(body.map((b, i) => b ^ mask[i & 3]));
+  const frame = Buffer.concat([Buffer.from([0x89, 0x80 | body.length, ...mask]), masked, Buffer.from([0x88])]);
+  const r = readFrames(frame);
+  assert.equal(r.frames.length, 1); assert.equal(r.frames[0].op, 9); assert.equal(r.frames[0].payload.toString(), 'ping!'); assert.equal(r.rest.length, 1);
+});
+
+async function withBridge(getQuaiView, fn) {
+  const b = await startB3Bridge({ getQuaiView, wsPort: 0, httpPort: 0, intervalMs: 100 });
+  try { await fn(b); } finally { await b.close(); }
+}
+
+test('HTTP: GET /api/hardware returns the payload with CORS; OPTIONS 204; other paths 404', async () => {
+  await withBridge(() => view(), async (b) => {
+    const base = `http://127.0.0.1:${b.ports.http}`;
+    const r = await fetch(`${base}/api/hardware`);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('access-control-allow-origin'), '*');
+    assert.match(r.headers.get('content-type'), /application\/json/);
+    assert.equal((await r.json()).hashrate, 39514061);
+    assert.equal((await fetch(`${base}/api/hardware`, { method: 'OPTIONS' })).status, 204);
+    assert.equal((await fetch(`${base}/nope`)).status, 404);
+  });
+});
+
+test('WebSocket: a real client gets one payload on connect, then pushes about every interval, and live changes show up', async () => {
+  let v = view();
+  await withBridge(() => v, async (b) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${b.ports.ws}/ws`);
+    const msgs = [];
+    await new Promise((ok, fail) => { ws.onmessage = (e) => { msgs.push(JSON.parse(e.data)); if (msgs.length === 1) { v = view({ data: { ...view().data, hashrate: { total: 0 }, shares: { accepted: 13, rejected: 1 } } }); } if (msgs.length >= 3) ok(); }; ws.onerror = fail; setTimeout(() => fail(new Error('timeout')), 3000); });
+    assert.equal(msgs[0].hashrate, 39514061);
+    assert.equal(msgs.at(-1).hashrate, 0);
+    assert.equal(msgs.at(-1).running, false);
+    assert.equal(msgs.at(-1).shares_accepted, 13);
+    assert.equal(b.clients(), 1);
+    ws.close();
+    await new Promise((r) => { ws.onclose = r; });
+  });
+});
+
+test('WebSocket: wrong path or no upgrade is refused', async () => {
+  await withBridge(() => view(), async (b) => {
+    const bad = new WebSocket(`ws://127.0.0.1:${b.ports.ws}/other`);
+    await new Promise((ok) => { bad.onerror = ok; bad.onclose = ok; });
+    assert.equal((await fetch(`http://127.0.0.1:${b.ports.ws}/ws`)).status, 426);
+  });
+});
+
+test('binds localhost by default and refuses a busy port with a clear message', async () => {
+  await withBridge(() => view(), async (b) => {
+    await assert.rejects(startB3Bridge({ getQuaiView: () => view(), wsPort: 0, httpPort: b.ports.http }), /cannot listen.*another middleware/);
+  });
+  assert.match(readFileSync(new URL('../src/bridge/b3js.mjs', import.meta.url), 'utf8'), /host: '127\.0\.0\.1'/);
+});
+
+test('the bridge is written from the public spec: no B3JSCE source is copied in', () => {
+  const src = readFileSync(new URL('../src/bridge/b3js.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /Bun\.serve|QuaiMinerClient|from ['"]@b3js/);
+});

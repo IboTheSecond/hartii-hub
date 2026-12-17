@@ -35,6 +35,9 @@ const GROUPS = [
     ['hartii-hub rig start [--seconds N] [--force] [--yes]', 'start GPU front + GPU miner + CPU engine with the plan (Quai dry run by default)'],
     ['hartii-hub rig stop', 'stop a running rig: kills only the pids recorded in rig.json'],
   ]],
+  ['Bridges', [
+    ['hartii-hub bridge [--host H] [--ws-port N] [--http-port N] [--seconds N]', 'serve live Quai mining stats to the BOLTEVM B3JS engine (QuaiAxe panel): ws :8001/ws + http :8081/api/hardware'],
+  ]],
   ['Setup and safety', [
     ['hartii-hub doctor', 'check Node, config, and where the engines were found'],
     ['hartii-hub config [path|show]', 'where the config lives, or print it (addresses masked)'],
@@ -175,6 +178,40 @@ async function tui(args) {
   process.exit(0);
 }
 
+const portArg = (v, def, name) => {
+  if (v === undefined) return def;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1 || n > 65535) throw new UsageError(`--${name} must be a port number (1-65535)`);
+  return n;
+};
+
+/** Headless B3JS telemetry bridge: reads hartii-miner's status (started here or elsewhere) and serves it. Starts no engine. */
+async function bridgeCmd(args) {
+  const { startB3Bridge, DEFAULTS } = await import('./bridge/b3js.mjs');
+  const host = args.host || DEFAULTS.host;
+  if (!/^[\w.:-]+$/.test(host)) throw new UsageError('--host must be a host name or IP');
+  const wsPort = portArg(args['ws-port'], DEFAULTS.wsPort, 'ws-port'), httpPort = portArg(args['http-port'], DEFAULTS.httpPort, 'http-port');
+  const { hub } = loadHub(args);
+  installExitHandlers();
+  hub.start({ detect: false });
+  let bridge;
+  try { bridge = await startB3Bridge({ getQuaiView: () => hub.engines.quai.view(), host, wsPort, httpPort, onLog: (l) => out(l) }); }
+  catch (e) { process.stderr.write(`hartii-hub: ${e.message}\n`); await hub.close(); return 2; }
+  if (host !== '127.0.0.1' && host !== 'localhost' && host !== '::1') out('Note: the protocol has no auth; anyone who can reach this host can read your hashrate and share counts (never addresses or keys).');
+  out('Open the B3JS editor, QuaiAxe tab, untick "simulate", Start Miner. Ctrl+C to stop.');
+  const secs = Number(args.seconds) || 0;
+  let lastLine = '';
+  const tick = setInterval(() => {
+    const p = bridge.payload(), line = `${p.running ? 'mining' : 'idle  '} ${p.hashrate} H/s  shares ${p.shares_accepted}/${p.shares_rejected}  clients ${bridge.clients()}`;
+    if (line !== lastLine) { out(`${clockStr(Date.now())} ${line}`); lastLine = line; }
+  }, 5000);
+  tick.unref?.();
+  await new Promise((resolve) => { if (secs) setTimeout(resolve, secs * 1000); else process.once('SIGINT', resolve); });
+  clearInterval(tick);
+  await bridge.close(); await hub.close();
+  return 0;
+}
+
 async function runHeadless(args) {
   const id = args._[1];
   if (!['quai', 'monero'].includes(id)) throw new UsageError('usage: hartii-hub run <quai|monero> [--seconds N] [--yes]');
@@ -265,7 +302,8 @@ export async function main(argv) {
     if (cmd === 'status') { await oneShot(args); return 0; }
     if (cmd === 'run') return await runHeadless(args);
     if (cmd === 'rig') return await rigCmd(args);
-    if (cmd) { const n = near(cmd, ['help', 'run', 'status', 'doctor', 'config', 'rig']); throw new UsageError(`Unknown command "${cmd}".${n.length ? ` Did you mean: ${n.join(', ')}?` : ''} Run \`hartii-hub help\` for every command.`); }
+    if (cmd === 'bridge') return await bridgeCmd(args);
+    if (cmd) { const n = near(cmd, ['help', 'run', 'status', 'doctor', 'config', 'rig', 'bridge']); throw new UsageError(`Unknown command "${cmd}".${n.length ? ` Did you mean: ${n.join(', ')}?` : ''} Run \`hartii-hub help\` for every command.`); }
     if (!process.stdout.isTTY || !process.stdin.isTTY) { if (args.demo) { await loadScreens(); out(renderText({ v: demoView(), tab: 'dash', ui: await_ui() }, 120, 36)); return 0; } await oneShot(args); return 0; }
     await tui(args); return 0;
   } catch (e) {

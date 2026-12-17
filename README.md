@@ -77,6 +77,12 @@ Our own zero-dependency pure-Rust engines (`hartii-rx` v1.2+ for CPU RandomX, `h
 
 `hartii-hub run <quai|monero> [--seconds N] [--yes]` headless start with events printed; `status [--json]`; `doctor`; `config [path|show]`; `--snapshot <screen|all> [--scenario mining|building|idle] [--width N --height N] [--out FILE]`.
 
+## B3JS bridge (0.6.0)
+
+`hartii-hub bridge` serves your live Quai mining stats (hashrate and share counts, never addresses or earnings) to the
+BOLTEVM B3JS engine's QuaiAxe panel, using its published Mining Middleware Protocol: `ws://127.0.0.1:8001/ws` and
+`http://127.0.0.1:8081/api/hardware`. Localhost only unless you pass `--host`. Details: [docs/b3js-bridge.md](docs/b3js-bridge.md).
+
 ## Tests
 
 `npm test` (node --test). Parsers are tested against output captured from the real engines (`test/fixtures`: a real hartii-miner 0.4.2 status snapshot, its self-test output, a real hartii-randomx bench run, and its profit function). Adapters run against fake engines with the same CLI contract (`test/helpers`), including grandchild-process cleanup, hub crash cleanup and a keyboard-driven TUI session on a fake TTY. `npm run snapshots` regenerates `docs/screens`; a test fails if they go stale.
