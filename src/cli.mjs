@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from '
 import { dirname, join } from 'node:path';
 import { Hub } from './hub.mjs';
 import { loadConfig, configPath, hubHome, HUB_ROOT, saveConfig } from './config.mjs';
-import { installExitHandlers, killAllSync } from './proc.mjs';
+import { installExitHandlers, killAllSync, killPidTreeSync, isPidAlive, verifyRecordedProcesses, terminateRecordedPid } from './proc.mjs';
 import { demoView, DemoHub } from './demo.mjs';
 import { renderText, loadScreens, defaultUi } from './ui/frame.mjs';
 import { renderSnapshot } from './snapshots.mjs';
@@ -13,7 +13,6 @@ import { findCli, findNativeBin } from './engines/engine.mjs';
 import { discoverKawpowBin, probeExecutable } from './engines/external.mjs';
 import { realDetect, evaluateEligibility } from './rig/detect.mjs';
 import { planRig } from './rig/plan.mjs';
-import { killPidTreeSync } from './proc.mjs';
 
 export const VERSION = JSON.parse(readFileSync(join(HUB_ROOT, 'package.json'), 'utf8')).version;
 const SCREEN_ALIAS = { rig: 'rig', dash: 'dash', dashboard: 'dash', quai: 'quai', xmr: 'xmr', monero: 'xmr', bench: 'bench', benchmarks: 'bench', logs: 'logs', set: 'set', settings: 'set', help: 'help' };
@@ -81,13 +80,32 @@ export function renderPlan(plan) {
 async function rigCmd(args) {
   const sub = args._[1];
   const { hub, config, file } = loadHub(args);
-  if (sub === 'stop') return rigStop(hub);
+  if (sub === 'stop') return await rigStop();
   if (!['detect', 'plan', 'start'].includes(sub)) throw new UsageError('usage: hartii-hub rig <detect|plan|start|stop>');
   const hw = await detectFor(args)();
   const el = evaluateEligibility(hw, config);
   if (sub === 'detect') { out(args.json ? JSON.stringify({ hardware: hw, eligibility: el }, null, 1) : renderDetect(hw, el)); return el.eligible ? 0 : 1; }
-  const plan = planRig(hw, config);
-  if (sub === 'plan') { out(args.json ? JSON.stringify({ plan, eligibility: el }, null, 1) : `${renderPlan(plan)}\n\n${el.eligible ? 'ELIGIBLE for the dual rig.' : `NOT ELIGIBLE: ${el.reasons.join(' ')}`}`); return 0; }
+  if (sub === 'plan') {
+    let gpuUsdPerDay = args['gpu-usd'] != null ? Number(args['gpu-usd']) : null;
+    const gpuMhs = args['gpu-mhs'] != null ? Number(args['gpu-mhs']) : (Number(config.rig?.estimate?.gpuMhs) || null);
+    if ((gpuUsdPerDay == null || !Number.isFinite(gpuUsdPerDay)) && Number.isFinite(gpuMhs) && gpuMhs > 0) {
+      const pr = await hub.engines.quai.runTool('profit', { args: ['--kawpow', String(gpuMhs)] });
+      gpuUsdPerDay = pr.data?.lanes?.quaiKawpow?.usdPerDay ?? null;
+    }
+    let cpuKhs = args['cpu-khs'] != null ? Number(args['cpu-khs']) : null;
+    if (cpuKhs == null || !Number.isFinite(cpuKhs)) {
+      const lastFull = [...(hub.benchHistory || [])].reverse().find((b) => b.kind === 'randomx-full' && b.ok && Number.isFinite(b.metrics?.fullHs));
+      if (lastFull) cpuKhs = lastFull.metrics.fullHs / 1000;
+    }
+    const usdPerKwh = args['usd-per-kwh'] != null ? Number(args['usd-per-kwh']) : undefined;
+    const plan = planRig(hw, config, {
+      gpuUsdPerDay: Number.isFinite(gpuUsdPerDay) ? gpuUsdPerDay : null,
+      cpuKhs: Number.isFinite(cpuKhs) ? cpuKhs : null,
+      usdPerKwh: Number.isFinite(usdPerKwh) ? usdPerKwh : undefined,
+    });
+    out(args.json ? JSON.stringify({ plan, eligibility: el }, null, 1) : `${renderPlan(plan)}\n\n${el.eligible ? 'ELIGIBLE for the dual rig.' : `NOT ELIGIBLE: ${el.reasons.join(' ')}`}`);
+    return 0;
+  }
   // start
   installExitHandlers();
   hub.start({ detect: false });
@@ -109,17 +127,43 @@ async function rigCmd(args) {
   return 0;
 }
 
-/** Kill ONLY what rig start recorded in rig.json: its children by pid, then the hub that owns them. Refuses if that hub is already gone (a recorded pid may have been reused). */
-function rigStop() {
+/** Kill ONLY what rig start recorded in rig.json: verifies hub ownership & start timestamp, then stops its children and the hub cleanly. */
+async function rigStop() {
   const f = join(hubHome(), 'rig.json');
   if (!existsSync(f)) { out('no rig is running (no rig.json).'); return 0; }
   let st; try { st = JSON.parse(readFileSync(f, 'utf8')); } catch { out(`unreadable ${f}: remove it by hand.`); return 1; }
-  const alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } };
-  if (!alive(st.hubPid)) { process.stderr.write(`hartii-hub: the rig process (pid ${st.hubPid}) is not running. Not killing the recorded pids (${st.pids.join(', ')}): they may have been reused. Remove ${f} once you checked.\n`); return 1; }
-  for (const p of st.pids) if (alive(p)) killPidTreeSync(p);
-  killPidTreeSync(st.hubPid);
+  const pids = Array.isArray(st?.pids) ? st.pids : [];
+  if (!isPidAlive(st?.hubPid)) {
+    process.stderr.write(`hartii-hub: the rig process (pid ${st?.hubPid}) is not running. Not killing the recorded pids (${pids.join(', ')}): they may have been reused. Remove ${f} once you checked.\n`);
+    return 1;
+  }
+  const childRecs = Array.isArray(st.children) && st.children.length
+    ? st.children
+    : pids.map((pid) => ({ pid, startedAt: st.startedAt }));
+  const hubRec = { pid: st.hubPid, startedAt: st.hubStartedAt ?? st.startedAt, startToken: st.hubStartToken ?? null, cmdHint: st.hubCmdHint || 'hartii-hub' };
+  const verified = verifyRecordedProcesses([hubRec, ...childRecs]);
+  const hubVer = verified[0], childVers = verified.slice(1);
+  if (!hubVer.verified) {
+    process.stderr.write(`hartii-hub: pid ${st.hubPid} is not a hartii-hub rig owner (${hubVer.reason}). Not killing recorded pids (${pids.join(', ')}): PID may have been reused. Remove ${f} once you checked.\n`);
+    return 1;
+  }
+  const killed = [];
+  if (process.platform !== 'win32') {
+    // Ask the hub daemon to shut down cleanly via SIGTERM first (triggers its exit handlers & killAllSync), then verify/clean children.
+    await terminateRecordedPid(st.hubPid, { group: false, graceMs: 1800 });
+    killed.push(st.hubPid);
+    for (const c of childVers) {
+      if (c.verified && isPidAlive(c.pid)) { await terminateRecordedPid(c.pid, { group: true, graceMs: 800 }); killed.push(c.pid); }
+      else if (c.verified) killed.push(c.pid);
+    }
+  } else {
+    for (const c of childVers) {
+      if (c.verified && isPidAlive(c.pid)) { killPidTreeSync(c.pid); killed.push(c.pid); }
+    }
+    if (isPidAlive(st.hubPid)) { await terminateRecordedPid(st.hubPid, { group: false, graceMs: 1500 }); killed.push(st.hubPid); }
+  }
   try { unlinkSync(f); } catch { /* already gone */ }
-  out(`rig stopped: killed pids ${[...st.pids, st.hubPid].join(', ')} (only those recorded by rig start).`);
+  out(`rig stopped: killed pids ${[...new Set(killed)].join(', ')} (only those recorded by rig start).`);
   return 0;
 }
 
@@ -204,11 +248,13 @@ async function bridgeCmd(args) {
   try { bridge = await startB3Bridge({ getQuaiView: () => hub.engines.quai.view(), getRigView: () => hub.rig?.view?.() ?? null, host, wsPort, httpPort, intervalMs, onLog: (l) => out(l) }); }
   catch (e) { process.stderr.write(`hartii-hub: ${e.message}\n`); await hub.close(); return 2; }
   if (host !== '127.0.0.1' && host !== 'localhost' && host !== '::1') out('Note: the protocol has no auth; anyone who can reach this host can read your hashrate and share counts (never addresses or keys).');
+  if (config.quai.dryRun) out('Note: Quai dry run is ON: synthetic dry-run shares are NOT reported as live mining (running=false, shares frozen).');
   out('Open the B3JS editor, QuaiAxe tab, untick "simulate", Start Miner. Ctrl+C to stop.');
   const secs = Number(args.seconds) || 0;
   let lastLine = '';
   const tick = setInterval(() => {
-    const p = bridge.payload(), line = `${p.running ? 'mining' : 'idle  '} ${p.hashrate} H/s  shares ${p.shares_accepted}/${p.shares_rejected}  clients ${bridge.clients()}`;
+    const p = bridge.payload(), st = bridge.dryRun?.() ? 'dryrun' : (p.running ? 'mining' : 'idle  ');
+    const line = `${st} ${p.hashrate} H/s  shares ${p.shares_accepted}/${p.shares_rejected}  clients ${bridge.clients()}`;
     if (line !== lastLine) { out(`${clockStr(Date.now())} ${line}`); lastLine = line; }
   }, 5000);
   tick.unref?.();
@@ -290,6 +336,7 @@ function configCmd(args) {
   const cfg = loadConfig(file);
   const mask = (a) => (a && a.length > 14 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
   cfg.quai.address = mask(cfg.quai.address); cfg.quai.poolAddress = mask(cfg.quai.poolAddress); cfg.monero.wallet = mask(cfg.monero.wallet);
+  if (cfg.rig?.xmrig?.token) cfg.rig.xmrig.token = `[redacted len=${String(cfg.rig.xmrig.token).length}]`;
   out(JSON.stringify(cfg, null, 2)); return 0;
 }
 

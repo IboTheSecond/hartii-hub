@@ -13,9 +13,9 @@ import { makeCandidateFetcher } from './rig/candidates.mjs';
 import { runCollect } from './proc.mjs';
 import { parseNvidiaSmi, NVIDIA_SMI_ARGS } from './rig/detect.mjs';
 import { sha256dProbe, loadBench, addBench } from './bench.mjs';
-import { tilde } from './format.mjs';
+import { tilde, sanitizeTerminalText } from './format.mjs';
 import { hubHome, saveConfig, FIELDS, checkField, setPath, getPath } from './config.mjs';
-import { startB3Bridge, DEFAULTS as BRIDGE_DEFAULTS } from './bridge/b3js.mjs';
+import { startB3Bridge, DEFAULTS as BRIDGE_DEFAULTS, isLoopbackHost } from './bridge/b3js.mjs';
 
 const MAX_LOGS = 2000, MAX_EVENTS = 200, HIST = 240;
 const push = (a, v, n) => { a.push(v); if (a.length > n) a.splice(0, a.length - n); };
@@ -27,7 +27,7 @@ export class Hub extends EventEmitter {
     this.sampler = new SysSampler();
     this.benchFile = join(hubHome(env), 'bench.json');
     this.benchHistory = loadBench(this.benchFile);
-    this.engines = { quai: new QuaiEngine({ getConfig: () => this.config, now }), monero: new MoneroEngine({ getConfig: () => this.config, now }) };
+    this.engines = { quai: new QuaiEngine({ getConfig: () => this.effectiveConfig(), now }), monero: new MoneroEngine({ getConfig: () => this.effectiveConfig(), now }) };
     for (const e of Object.values(this.engines)) {
       e.on('log', (l) => this.#addLog(l));
       e.on('event', (ev) => { this.#addEvent(ev); this.#addLog({ ...ev, text: `* ${ev.text}` }); });
@@ -35,9 +35,10 @@ export class Hub extends EventEmitter {
       e.on('state', () => this.emit('change'));
     }
   }
+  effectiveConfig() { return this.rig ? this.rig.effectiveConfig(this.config) : this.config; }
   #addLog(l) { push(this.logs, l, MAX_LOGS); this.emit('change'); }
   #addEvent(ev) { push(this.events, ev, MAX_EVENTS); this.emit('change'); }
-  note(text, level = 'info') { const ev = { t: this.now(), src: 'hub', level, text }; this.#addEvent(ev); this.#addLog(ev); }
+  note(text, level = 'info') { const ev = { t: this.now(), src: 'hub', level, text: sanitizeTerminalText(text) }; this.#addEvent(ev); this.#addLog(ev); }
 
   start({ detect = true } = {}) {
     if (detect) this.detectRig().catch(() => {});
@@ -48,16 +49,19 @@ export class Hub extends EventEmitter {
   async startBridge() {
     if (this.bridge) return { ok: true, ports: this.bridge.ports };
     const b = this.config.bridge || BRIDGE_DEFAULTS;
+    const host = b.host || BRIDGE_DEFAULTS.host;
     try {
       this.bridge = await startB3Bridge({
         getQuaiView: () => this.engines.quai.view(),
         getRigView: () => this.rig?.view?.() ?? null,
-        host: b.host || BRIDGE_DEFAULTS.host,
+        host,
         wsPort: b.wsPort ?? BRIDGE_DEFAULTS.wsPort,
         httpPort: b.httpPort ?? BRIDGE_DEFAULTS.httpPort,
+        allowedOrigins: b.allowedOrigins || [],
         now: this.now,
         onLog: (l) => this.note(l),
       });
+      if (!isLoopbackHost(host)) this.note(`b3js bridge bound to ${host}: protocol has no auth; anyone on this network can read hashrate & share counts`, 'warn');
       this.bridgeError = null;
       this.emit('change');
       return { ok: true, ports: this.bridge.ports };
@@ -85,8 +89,8 @@ export class Hub extends EventEmitter {
     const q = this.engines.quai.view(), m = this.engines.monero.view();
     push(this.hist.quai, q.data?.fresh ? q.data.hashrate.total : 0, HIST);
     const rv = this.rig?.running ? this.rig.view().roles : null;
-    push(this.hist.monero, rv ? (rv.cpu.hashrate || 0) : m.running ? m.hashrate : 0, HIST);
-    push(this.hist.gpu, rv?.gpu?.hashrate || 0, HIST);
+    push(this.hist.monero, rv ? (rv.cpu.stale ? 0 : rv.cpu.hashrate || 0) : (m.running && !m.stale ? m.hashrate : 0), HIST);
+    push(this.hist.gpu, rv?.gpu && !rv.gpu.stale ? (rv.gpu.hashrate || 0) : 0, HIST);
     this.emit('change');
   }
 
@@ -138,7 +142,7 @@ export class Hub extends EventEmitter {
     if (this.tools[key]?.running) return { ok: false, reason: 'already running' };
     this.tools[key] = { running: true, at: this.now() }; this.emit('change');
     this.note(`${engineId}: running ${name} ...`);
-    const r = await this.engines[engineId].runTool(name, { onLine: (l) => this.#addLog({ t: this.now(), src: engineId, level: 'info', text: l }) });
+    const r = await this.engines[engineId].runTool(name, { onLine: (l) => this.#addLog({ t: this.now(), src: engineId, level: 'info', text: sanitizeTerminalText(l) }) });
     this.tools[key] = { running: false, at: this.now(), ...r };
     this.note(`${engineId}: ${name} ${r.ok ? 'done' : `failed: ${r.error || 'no result'}`}`, r.ok ? 'good' : 'warn'); this.emit('change');
     return r;
@@ -197,7 +201,7 @@ export class Hub extends EventEmitter {
     const b = this.config.bridge || BRIDGE_DEFAULTS;
     return { now: this.now(), demo: false, cfg: this.config, quai: q, monero: m, sys: this.sys, laptop: this.laptop, cpuModel: cpuModel(), hist: this.hist, events: this.events, logs: this.logs, tools: { ...this.tools },
       bench: { running: this.benchRunning, history: this.benchHistory }, running: this.runningSummary(), rig: this.#rigView(),
-      bridge: { running: !!this.bridge, host: b.host || BRIDGE_DEFAULTS.host, wsPort: this.bridge?.ports?.ws ?? b.wsPort ?? BRIDGE_DEFAULTS.wsPort, httpPort: this.bridge?.ports?.http ?? b.httpPort ?? BRIDGE_DEFAULTS.httpPort, clients: this.bridge?.clients() ?? 0, error: this.bridgeError },
+      bridge: { running: !!this.bridge, dryRun: Boolean(q.dryRun), host: b.host || BRIDGE_DEFAULTS.host, wsPort: this.bridge?.ports?.ws ?? b.wsPort ?? BRIDGE_DEFAULTS.wsPort, httpPort: this.bridge?.ports?.http ?? b.httpPort ?? BRIDGE_DEFAULTS.httpPort, clients: this.bridge?.clients() ?? 0, error: this.bridgeError },
       paths: { quai: this.#path(this.engines.quai), monero: this.#path(this.engines.monero) } };
   }
   async close() {

@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planRig, randomxRamNeededMB } from '../src/rig/plan.mjs';
 import { ProfitSwitcher } from '../src/rig/switcher.mjs';
+import { makeCandidateFetcher, validateGpuCandidate } from '../src/rig/candidates.mjs';
 import { defaultConfig } from '../src/config.mjs';
+import { demoRigView } from '../src/demo.mjs';
+import { renderText, loadScreens } from '../src/ui/frame.mjs';
 
 const hw = (o = {}) => ({ cpu: { physical: 8, logical: 16, l3MB: 32, hybrid: false, model: 'Ryzen 7 5700X' }, ramFreeMB: 20000, ramTotalMB: 32000, gpus: [{ name: 'RTX 4070', kind: 'discrete', vramMB: 12288, powerLimitW: 200 }], power: { source: 'ac' }, ...o });
 const cfg = () => defaultConfig({ cores: 16, env: {} });
@@ -84,4 +87,71 @@ test('switcher: a vanished incumbent is replaced at once; the decision log is bo
   const d = s.feed([cand('alt', 0.1)], MIN); assert.equal(d.action, 'switch'); assert.match(d.reason, /no longer available/);
   for (let i = 0; i < 300; i++) s.feed([cand('alt', 0.1)], (i + 2) * MIN);
   assert.ok(s.log.length <= 100);
+});
+
+test('manual GPU candidates are validated: missing powerW is never costed at 0 W, missing revenueUsdPerDay never crashes RIG render', async () => {
+  assert.equal(validateGpuCandidate({ id: 'pearl', revenueUsdPerDay: 1.72, powerW: 160 }).ok, true);
+  assert.equal(validateGpuCandidate({ id: 'free-power', revenueUsdPerDay: 0.05 }).ok, false);
+  assert.equal(validateGpuCandidate({ id: 'zero-w', revenueUsdPerDay: 0.05, powerW: 0 }).ok, false);
+  assert.equal(validateGpuCandidate({ id: 'typo', revenue: 1.72, powerW: 160 }).ok, false);
+
+  const s = sw();
+  const d = s.feed([
+    { id: 'quai-kawpow', revenueUsdPerDay: 0.109, powerW: 148 },
+    { id: 'no-watts', revenueUsdPerDay: 0.05 },
+    { id: 'no-rev', powerW: 150 },
+  ], 0);
+  assert.equal(d.to, 'quai-kawpow', 'unvalidated candidates without powerW/revenue must never beat Quai');
+
+  await loadScreens();
+  const v = demoRigView('rig');
+  v.rig.switcher.current = 'broken';
+  v.rig.candidates = [{ id: 'broken', label: 'Broken' }];
+  assert.doesNotThrow(() => renderText({ v, tab: 'rig' }, 120, 36));
+});
+
+test('makeCandidateFetcher caches KawPoW MH/s only while on Quai and never passes another algorithm hashrate to profit --kawpow', async () => {
+  const profitCalls = [];
+  const c = cfg();
+  c.rig.gpuCandidates = [
+    { id: 'pearl', label: 'Pearl', revenueUsdPerDay: 0.05, powerW: 160, path: '/bin/pearl' },
+    { id: 'bad', label: 'Bad', revenueUsdPerDay: 0.5 }, // missing powerW -> dropped
+  ];
+  let gpuView = { hashrate: 0, powerW: 148, stale: false };
+  const notes = [];
+  const rigStub = {
+    plan: { gpu: { powerLimitW: 140 } },
+    gpuMiner: { candidate: null, view: () => gpuView },
+    note: (k, t) => notes.push(`${k}:${t}`),
+  };
+  const hubStub = {
+    config: c,
+    engines: {
+      quai: {
+        runTool: async (_name, opts) => {
+          const mh = Number(opts.args[1]);
+          profitCalls.push(mh);
+          return { ok: true, data: { lanes: { quaiKawpow: { usdPerDay: +(mh * 0.01).toFixed(4) } } } };
+        },
+      },
+    },
+  };
+  const fetchCands = makeCandidateFetcher(hubStub, () => rigStub);
+  // Tick 1: GPU not hashing yet -> only valid manual candidate returned, bad one rejected with a note
+  const t1 = await fetchCands();
+  assert.deepEqual(t1.map((x) => x.id), ['pearl']);
+  assert.ok(notes.some((n) => /bad.*powerW/i.test(n)));
+
+  // Tick 2: GPU hashing Quai KawPoW at 30 MH/s -> quai-kawpow priced at 30 MH/s and cached
+  gpuView = { hashrate: 30e6, powerW: 148, stale: false };
+  const t2 = await fetchCands();
+  assert.equal(profitCalls.at(-1), 30);
+  assert.ok(t2.some((x) => x.id === 'quai-kawpow' && x.revenueUsdPerDay === 0.3));
+
+  // Tick 3: GPU switched to Pearl running at 300 TH/s -> profit --kawpow MUST still receive cached 30 MH/s, NOT 300,000,000!
+  rigStub.gpuMiner.candidate = { id: 'pearl', path: '/bin/pearl' };
+  gpuView = { hashrate: 300e12, powerW: 165, stale: false };
+  const t3 = await fetchCands();
+  assert.equal(profitCalls.at(-1), 30, 'must price Quai from cached KawPoW MH/s, never Pearl 300 TH/s');
+  assert.ok(t3.some((x) => x.id === 'quai-kawpow' && x.revenueUsdPerDay === 0.3));
 });

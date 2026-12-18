@@ -13,13 +13,17 @@ function gpuCard(ctx, x, y, w, h) {
   clearRow(s, r.x, row, r.w);
   const [fb, fs] = stateBadge(front.state, ctx);
   let cx = s.text(r.x, row, 'front ', S.muted); cx = s.text(cx, row, fb, fs); cx = s.text(cx + 1, row, `hartii-miner :${plan?.gpu.front.port ?? 3335}`, S.ink);
-  if (v.cfg.quai.dryRun) s.text(cx + 1, row, 'DRY RUN', S.warnB); row++;
+  if (v.cfg.quai.dryRun) cx = s.text(cx + 1, row, 'DRY RUN', S.warnB);
+  if (front.data && !front.data.fresh && (front.running || front.external)) s.text(cx + 1, row, `STALE (${fmtDur(front.data.ageSec)})`, S.warnB);
+  row++;
   clearRow(s, r.x, row, r.w);
   if (gp) { const [gb, gs] = stateBadge(gp.state, ctx); cx = s.text(r.x, row, 'miner ', S.muted); cx = s.text(cx, row, gb, gs); s.text(cx + 1, row, trunc(`${gp.label}${gp.version ? ` v${gp.version}` : ''}`, r.w - 20), S.key); }
   else s.text(r.x, row, trunc('miner none set: point yours at stratum+tcp://127.0.0.1:3335', r.w), S.warn);
   row++;
   clearRow(s, r.x, row, r.w); const hs = gp?.hashrate || 0;
-  s.text(r.x, row, fmtHash(hs), hs ? S.upB : S.muted); const sw = Math.max(8, r.w - 14); const vals = v.hist.gpu.slice(-sw); s.text(r.x + r.w - sw, row, sparkline(v.hist.gpu, sw, g, { lo: vals.length ? Math.min(...vals) * 0.85 : 0 }), S.upDim); row++;
+  let hx = s.text(r.x, row, fmtHash(hs), gp?.stale ? S.warn : hs ? S.upB : S.muted);
+  if (gp?.stale) s.text(hx + 2, row, `STALE (${fmtDur(gp.statsAgeSec)})`, S.warnB);
+  const sw = Math.max(8, r.w - 14); const vals = v.hist.gpu.slice(-sw); if (!gp?.stale) s.text(r.x + r.w - sw, row, sparkline(v.hist.gpu, sw, g, { lo: vals.length ? Math.min(...vals) * 0.85 : 0 }), S.upDim); row++;
   const cut = plan?.gpu.cutoffC ?? 83, t = gp?.tempC ?? gpuHw?.tempC;
   clearRow(s, r.x, row, r.w); if (t != null) bar(ctx, r.x, row, 'temp', t / cut, `${t} C  cut ${cut}`, r.w, t >= cut - 5 ? S.warn : S.up); else s.text(r.x, row, 'temp   n/a', S.muted); row++;
   const lim = plan?.gpu.powerLimitW, pw = gp?.powerW ?? gpuHw?.powerW;
@@ -37,7 +41,9 @@ function cpuCard(ctx, x, y, w, h) {
   let cx = s.text(r.x, row, 'engine ', S.muted); cx = s.text(cx, row, cb, cs); s.text(cx + 1, row, cpu.external ? `${cpu.label}${cpu.version ? ` v${cpu.version}` : ''}` : 'hartii-randomx (ours, no download)', cpu.external ? S.key : S.ink); row++;
   clearRow(s, r.x, row, r.w); s.text(r.x, row, `threads ${plan?.cpu.threads ?? '-'}/${hw?.cpu.logical ?? '?'}  cores-1, L3/2  below-normal prio`, S.ink, r.w); row++;
   clearRow(s, r.x, row, r.w); const hr = cpu.hashrate || 0;
-  s.text(r.x, row, cpu.external ? `${hr.toFixed(1)} H/s` : `${hr.toFixed(2)} H/s`, hr ? S.upB : S.muted); const sw = Math.max(8, r.w - 14); const vals = v.hist.monero.slice(-sw); s.text(r.x + r.w - sw, row, sparkline(v.hist.monero, sw, g, { lo: vals.length ? Math.min(...vals) * 0.85 : 0 }), S.upDim); row++;
+  let chx = s.text(r.x, row, cpu.external ? `${hr.toFixed(1)} H/s` : `${hr.toFixed(2)} H/s`, cpu.stale ? S.warn : hr ? S.upB : S.muted);
+  if (cpu.stale) s.text(chx + 2, row, `STALE (${fmtDur(cpu.statsAgeSec)})`, S.warnB);
+  const sw = Math.max(8, r.w - 14); const vals = v.hist.monero.slice(-sw); if (!cpu.stale) s.text(r.x + r.w - sw, row, sparkline(v.hist.monero, sw, g, { lo: vals.length ? Math.min(...vals) * 0.85 : 0 }), S.upDim); row++;
   clearRow(s, r.x, row, r.w); bar(ctx, r.x, row, 'cpu', v.sys.cpuPct / 100, `${Math.round(v.sys.cpuPct)}%`, r.w, v.sys.cpuPct > 95 ? S.warn : S.up); row++;
   clearRow(s, r.x, row, r.w); if (v.sys.tempC != null) bar(ctx, r.x, row, 'temp', v.sys.tempC / 100, `${v.sys.tempC.toFixed(0)} C`, r.w, S.up); else s.text(r.x, row, 'temp   n/a: Windows does not expose CPU temperature to a plain process', S.muted, r.w); row++;
   clearRow(s, r.x, row, r.w); const need = plan?.cpu.ramNeededMB ?? 0, free = hw?.ramFreeMB ?? 0; bar(ctx, r.x, row, 'ram', need && free ? Math.min(1, need / free) : 0, `needs ${(need / 1024).toFixed(1)} GB, ${(free / 1024).toFixed(1)} GB free`, r.w, need > free ? S.warn : S.up); row++;
@@ -64,12 +70,14 @@ function earnCard(ctx, x, y, w, h) {
   const r = card(ctx, x, y, w, h, 'EARNINGS  (engines\' own numbers)', { titleStyle: S.title });
   let row = r.y; const put = (l, ls, t, st = S.ink) => { if (row < r.y + r.h) { clearRow(s, r.x, row, r.w); s.text(r.x, row, l, ls); s.text(r.x + 7, row++, trunc(t, r.w - 7), st); } };
   const e = q?.earnings;
-  if (e?.quaiPerDay != null && q.hashrate.total > 0) put('QUAI', S.quai, `~${e.quaiPerDay.toFixed(3)} QUAI/day${e.eurPerDay != null && e.quaiEur ? `, ~${e.eurPerDay.toFixed(3)} EUR` : ''} (hartii-miner estimate)${v.cfg.quai.dryRun ? ' DRY RUN: not paid' : ''}`, S.upB);
+  if (q && !q.fresh) put('QUAI', S.quai, `STALE: front status is ${fmtDur(q.ageSec)} old — estimate paused`, S.warn);
+  else if (q?.fresh && e?.quaiPerDay != null && q.hashrate.total > 0) put('QUAI', S.quai, `~${e.quaiPerDay.toFixed(3)} QUAI/day${e.eurPerDay != null && e.quaiEur ? `, ~${e.eurPerDay.toFixed(3)} EUR` : ''} (hartii-miner estimate)${v.cfg.quai.dryRun ? ' DRY RUN: not paid' : ''}`, S.upB);
   else put('QUAI', S.quai, 'n/a until the GPU miner connects and hashes', S.muted);
   const cur = rg.candidates.find((c) => c.id === rg.switcher.current);
-  put('GPU', S.quai, cur ? `${cur.label}: ${cur.revenueUsdPerDay.toFixed(3)} USD/day gross at ${cur.powerW} W (${cur.source})` : 'no candidate priced yet (needs the measured MH/s)', S.ink);
-  const kh = (cpu.hashrate || 0) / 1000, rate = v.cfg.rig.xmrUsdPerKhDay;
-  put('XMR', S.xmr, cpu.hashrate ? `${kh.toFixed(3)} kH/s x ${rate} USD/kH/s-day = ${(kh * rate).toFixed(4)} USD/day (REFERENCE rate, not an engine number)` : 'n/a: CPU engine not hashing', cpu.hashrate ? S.ink : S.muted);
+  const curOk = Boolean(cur && Number.isFinite(cur.revenueUsdPerDay) && Number.isFinite(cur.powerW) && cur.powerW > 0);
+  put('GPU', S.quai, curOk ? `${cur.label || cur.id}: ${cur.revenueUsdPerDay.toFixed(3)} USD/day gross at ${cur.powerW} W (${cur.source || 'manual'})` : cur ? `${cur.label || cur.id}: invalid candidate fields (check rig.gpuCandidates)` : 'no candidate priced yet (needs the measured MH/s)', cur && !curOk ? S.warn : S.ink);
+  const kh = (!cpu.stale && cpu.hashrate ? cpu.hashrate : 0) / 1000, rate = v.cfg.rig.xmrUsdPerKhDay;
+  put('XMR', S.xmr, cpu.stale ? `STALE: no CPU stats for ${fmtDur(cpu.statsAgeSec)}` : cpu.hashrate ? `${kh.toFixed(3)} kH/s x ${rate} USD/kH/s-day = ${(kh * rate).toFixed(4)} USD/day (REFERENCE rate, not an engine number)` : 'n/a: CPU engine not hashing', cpu.stale ? S.warn : cpu.hashrate ? S.ink : S.muted);
   put('', S.muted, `power price ${v.cfg.rig.usdPerKwh} USD/kWh. See docs/dual-rig.md section 8 for the per-device table.`, S.muted);
 }
 

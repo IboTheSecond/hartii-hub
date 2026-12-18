@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { MoneroEngine } from '../src/engines/monero.mjs';
 import { QuaiEngine, buildQuaiArgs } from '../src/engines/quai.mjs';
+import { GpuMinerEngine } from '../src/engines/external.mjs';
 import { killAllSync } from '../src/proc.mjs';
 import { testConfig, waitFor, alive, readPids, tmp, XMR, QUAI } from './helpers/util.mjs';
 
@@ -118,4 +119,63 @@ test('quai: tools (profit, doctor, lmt, selftest) parse real engine output shape
   const d = await e.runTool('doctor'); assert.equal(d.data.checks.length, 3); assert.equal(d.data.ok, true);
   const l = await e.runTool('lmt'); assert.equal(l.data.tiers.length, 3);
   const s = await e.runTool('selftest'); assert.equal(s.data.ok, true); assert.equal(s.data.accepted, 3);
+});
+
+test('quai: own stopped or crashed hartii-miner is not misdetected as external during 10s status window, and crash extracts real error line', async () => {
+  const cfg = testConfig();
+  const e = new QuaiEngine({ getConfig: () => cfg });
+  await e.start();
+  await waitFor(async () => { await e.poll(); return e.view().state === 'running'; });
+  await e.stop();
+  await e.poll();
+  assert.equal(e.view().state, 'stopped', 'must stay stopped after our own child stops');
+  assert.equal(e.view().external, false);
+
+  process.env.FAKE_QUAI_EXIT_AFTER_MS = '250';
+  try {
+    const r2 = await e.start();
+    assert.equal(r2.ok, true, 'must allow immediate restart after stop');
+    await waitFor(() => e.view().state === 'error', 6000);
+    await e.poll();
+    assert.equal(e.view().state, 'error', 'error state must survive poll() when status.json is from our own dead child');
+    assert.equal(e.view().external, false);
+    assert.match(e.view().lastError, /fake quai crash/i);
+  } finally {
+    delete process.env.FAKE_QUAI_EXIT_AFTER_MS;
+  }
+});
+
+test('quai: buildQuaiArgs passes --kawpow-port in solo mode when KawPoW is enabled', () => {
+  const cfg = testConfig();
+  const a = buildQuaiArgs(cfg);
+  assert.ok(a.includes('--kawpow-port'));
+  assert.equal(a[a.indexOf('--kawpow-port') + 1], '3335');
+  cfg.quai.kawpowPort = 4455;
+  const b = buildQuaiArgs(cfg);
+  assert.equal(b[b.indexOf('--kawpow-port') + 1], '4455');
+  cfg.quai.kawpow = false;
+  assert.ok(!buildQuaiArgs(cfg).includes('--kawpow-port'));
+});
+
+test('sticky hashrate & staleness: 0 H/s clears non-zero hashrate and silence marks engine view stale', async () => {
+  const { writeFileSync } = await import('node:fs');
+  const dir = tmp('hhub-sticky-');
+  const script = join(dir, 'zero-gpu.mjs');
+  writeFileSync(script, [
+    'if (process.argv.includes("--version")) { console.log("FakeGPU v1.2.3"); process.exit(0); }',
+    'console.log("GPU #0: 30.12 MH/s [T:60C, P:140W]");',
+    'setTimeout(() => console.log("GPU #0: 0.00 MH/s [T:45C, P:30W]"), 120);',
+    'setInterval(() => {}, 1000);',
+  ].join('\n'));
+  let nowMs = 1_000_000;
+  const cfg = testConfig(); cfg.rig.gpuMiner.path = script;
+  const g = new GpuMinerEngine({ getConfig: () => cfg, now: () => nowMs });
+  const r = await g.start();
+  assert.equal(r.ok, true, r.reason);
+  await waitFor(() => g.view().tempC === 45, 5000);
+  assert.equal(g.view().hashrate, 0, '0.00 MH/s must clear sticky non-zero hashrate');
+  assert.equal(g.view().stale, false);
+  nowMs += 60_000;
+  assert.equal(g.view().stale, true, 'no stats for 60s must mark GPU view stale');
+  await g.stop();
 });

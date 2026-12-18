@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { Hub } from '../src/hub.mjs';
 import { App, LEAVE_ALT } from '../src/ui/app.mjs';
@@ -11,14 +12,14 @@ import { testConfig, tmp, waitFor, alive, XMR } from './helpers/util.mjs';
 class FakeOut extends EventEmitter { constructor() { super(); this.columns = 120; this.rows = 36; this.isTTY = true; this.data = ''; } write(s) { this.data += s; return true; } }
 class FakeIn extends EventEmitter { setRawMode(v) { this.raw = v; } resume() {} pause() {} setEncoding() {} }
 
-async function boot(patch = {}) {
-  const cfg = testConfig(patch); const file = join(tmp(), 'config.json');
+async function boot(patch = {}, appOpts = {}) {
+  const cfg = testConfig(patch); cfg.rig.lowPriority = false; const file = join(tmp(), 'config.json');
   const hub = new Hub({ config: cfg, configFile: file, env: { ...process.env, HARTII_HUB_HOME: tmp() } });
   await hub.sampleOnce();
   hub.sys = { ...hub.sys, memFree: 64e9, cores: 12 }; // deterministic: the guard must not depend on this machine's free RAM
   hub.laptop = 'desktop';
   const out = new FakeOut(), inp = new FakeIn();
-  const app = new App({ hub, out, inp, env: { NO_COLOR: '1' } });
+  const app = new App({ hub, out, inp, env: { NO_COLOR: '1' }, ...appOpts });
   const done = app.run();
   await waitFor(() => inp.listenerCount('data') > 0);
   const press = async (s) => { inp.emit('data', s); await new Promise((r) => setTimeout(r, 20)); };
@@ -94,4 +95,45 @@ test('settings: arrows and enter edit a value, bad values are refused with the r
   await t.press('\x1b[A'); await t.press('\x1b[C'); // mode: solo -> pool
   assert.equal(t.hub.config.quai.mode, 'pool');
   await t.press('q'); await t.done;
+});
+
+test('TUI rig lifecycle: starting rig from screen 8 runs rig.tick() automatically (GPU starts and thermal guard fires) and clears on stop', async () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const fakeGpu = join(here, 'helpers', 'fake-gpuminer.mjs');
+  const t = await boot({}, { rigTickMs: 80 });
+  t.cfg.rig.gpuMiner.path = fakeGpu;
+  let gpuTemp = 55;
+  const hw = {
+    platform: 'win32',
+    cpu: { model: 'Ryzen 7 5700X', physical: 8, logical: 16, l3MB: 32, hybrid: false },
+    ramFreeMB: 20 * 1024,
+    ramTotalMB: 32 * 1024,
+    notes: [],
+    gpus: [{ name: 'NVIDIA GeForce RTX 4070', vendor: 'nvidia', kind: 'discrete', vramMB: 12288, powerLimitW: 200, vramSource: 'nvidia-smi' }],
+    power: { source: 'ac', percent: null, hasBattery: false },
+    tempC: null,
+  };
+  const rig = t.hub.getRig({
+    detect: async () => hw,
+    readPower: async () => ({ source: 'ac' }),
+    readGpuTemp: async () => gpuTemp,
+    fetchCandidates: async () => [],
+    timing: { sensorEveryMs: 0, powerEveryMs: 0, profitEveryMs: 0 },
+  });
+  await rig.init();
+  try {
+    await t.press('8');
+    await t.press('s');
+    assert.match(t.text(), /Start dual rig/);
+    await t.press('y');
+    await waitFor(() => rig.view().roles.gpu?.running === true, 4000);
+    gpuTemp = 95; // exceeds 83 C cutoff
+    await waitFor(() => rig.view().pauses.gpu === 'hot' && !rig.view().roles.gpu?.running, 4000);
+    await t.press('s'); // stop rig
+    await waitFor(() => !rig.running, 4000);
+    assert.equal(t.app.rigTimer, null);
+  } finally {
+    await t.app.quit();
+    await t.done;
+  }
 });

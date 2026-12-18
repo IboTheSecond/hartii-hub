@@ -61,7 +61,8 @@ Optional, user-installed ("external, user-installed" is shown on screen): a plug
 - **CPU threads** = `max(1, min(physical cores - 1, floor(L3_MB / 2)))`. One core is reserved for the GPU miner's feeder thread and the OS. L3/2 is the RandomX rule of thumb above. Example: Ryzen 7 5700X (8 cores, 32 MB L3) -> 7 threads; i7-1255U (10 cores, 12 MB) -> 6; Ryzen 9 7950X (16 cores, 64 MB) -> 15 (32 by L3, capped by cores - 1).
 - **Hybrid CPUs**: the cap by L3 already trims E-cores first in effect (they share L2/L3); the OS scheduler places threads. Documented limit: no affinity control without native code.
 - **RAM reservation**: `2080 + 256 + 2 x threads MiB + 512 MiB headroom` (RandomX memory figures above). Refuse below that free.
-- **Priority**: engines are set to **below normal** via `os.setPriority` (Node built-in) so the PC stays usable.
+- **Priority**: CPU engines (`hartii-rx`, `xmrig`) are set to **below normal** via `os.setPriority` (Node built-in) so the PC and GPU feeder thread stay responsive; GPU miners keep normal host-thread priority.
+- **CLI pre-run margin check**: `hartii-hub rig plan --gpu-mhs <N> --cpu-khs <N>` queries `hartii-miner profit --json --kawpow <N>` and computes expected net USD/day before starting hardware (`config.rig.cpuWatts` defaults to `65 W`; adjust for 105–170 W desktop CPUs such as Ryzen 7 7700X or Ryzen 9 7950X).
 - **GPU**: recommend a power limit of 65-75% of board limit and a 70 C memory-friendly target, stop at 83 C. KawPoW is bandwidth-bound so a lower core clock/power cap loses little hashrate (community practice, **not measured here**; set with the vendor tool, the hub does not touch GPU clocks).
 - **Pause on battery**: default on. **Pause on user activity**: not implemented (needs an OS idle API; listed under "not wired").
 - Planned dry-run default: Quai stays in dry run (nothing is submitted) until you turn it off.

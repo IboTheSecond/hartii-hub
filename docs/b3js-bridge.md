@@ -1,4 +1,4 @@
-# B3JS bridge (hartii-hub 0.7.0)
+# B3JS bridge (hartii-hub 0.8.0)
 
 Shows your live Hartii mining in the **BOLTEVM B3JS engine** (its QuaiAxe panel and Furnace World), or in anything
 else that speaks B3JS's published *Mining Middleware Protocol*.
@@ -38,14 +38,14 @@ One JSON payload per message (the protocol's wire format):
 | `difficulty` | the busiest worker's share difficulty | a mixed-algo rig has no single difficulty; B3JS uses it for pacing only |
 | `hardware_errors` | always 0 | hartii-miner does not report one |
 | `uptime_sec` | the miner's uptime, else the bridge's | informational |
-| `running` | live and hashrate > 0 | |
+| `running` | live (`dryRun: false`) and hashrate > 0 | when Quai `dryRun` is `true`, `running` and `hashrate` are `0`/`false` and `shares_accepted` is frozen (`x-hartii-dry-run: true` on HTTP) so synthetic dry-run shares never appear as real Quai earnings |
 
 **Never sent:** payout addresses, earnings, keys, pool credentials, worker names. Work only.
 
 ## Safety
 
-- Binds `127.0.0.1` by default. The protocol has **no auth**: `--host 0.0.0.0` lets anyone on that network read your
-  hashrate and share counts (still no addresses or keys). The command prints a warning when you do this.
+- Binds `127.0.0.1` by default, enforces `Host` header validation against DNS rebinding, validates browser `Origin` headers (loopback/local origins allowed by default, custom allowlist via `bridge.allowedOrigins`), caps concurrent WebSocket clients (`32`), drops stalled slow-reader sockets (`> 64 KiB` backlog), and enforces RFC 6455 client frame masking, control-frame `<= 125 B`, and `4 KiB` frame-size bounds.
+- The protocol has **no auth**: `--host 0.0.0.0` lets anyone on that network read your hashrate and share counts (still no addresses or keys). Both the CLI and TUI print a warning when you do this.
 - B3JS's game layer turns shares into *estimated* QUAI and QAXE "burn" visuals. That is their display, paced by a fixed
   estimate (0.25 QUAI/share). It is not a Hartii payout, burn or promise.
 

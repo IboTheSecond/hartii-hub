@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { Engine, findCli } from './engine.mjs';
+import { Engine, findCli, pickCrashError } from './engine.mjs';
 import { spawnTracked, stopTracked, lineSplitter, runCollect } from '../proc.mjs';
 import { parseQuaiSnapshot, parseQuaiSelftest } from '../parse.mjs';
 import { validateQuaiAddress } from '../config.mjs';
@@ -23,12 +23,13 @@ export function buildQuaiArgs(cfg) {
   if (q.hathor === false) a.push('--no-hathor');
   if (q.scrypt === false) a.push('--no-scrypt');
   if (q.kawpow === false) a.push('--no-kawpow');
+  else if (!pool) a.push('--kawpow-port', String(q.kawpowPort || 3335));
   if (q.unlockDesk) a.push('--unlock-desk', q.unlockDesk);
   return a;
 }
 
 export class QuaiEngine extends Engine {
-  constructor(deps) { super('quai', deps); this.data = null; this.external = false; this.cmd = ''; this.seenLogs = new Set(); this.seenSubs = new Set(); this.tools = {}; this.lastShareAt = null; this.lastAccepted = null; }
+  constructor(deps) { super('quai', deps); this.data = null; this.external = false; this.cmd = ''; this.seenLogs = new Set(); this.seenSubs = new Set(); this.tools = {}; this.lastShareAt = null; this.lastAccepted = null; this.ownExitAt = null; this.ownLastSnapshotAt = null; }
   cli() { return findCli(this.getConfig().paths.quaiCli, ['hartii-miner-oss', 'hartii-miner']); }
   home() { const c = this.getConfig(); return c.quai.home || process.env.HARTII_MINER_HOME || join(homedir(), '.hartii-miner'); }
   env() { return { HARTII_MINER_HOME: this.home() }; }
@@ -51,23 +52,29 @@ export class QuaiEngine extends Engine {
     const v = this.validate();
     if (!v.ok) return { ok: false, reason: v.reason };
     const cfg = this.getConfig();
-    this.lastError = null; this.stopping = false; this.data = null; this.external = false; this.lastShareAt = null; this.lastAccepted = null;
+    this.lastError = null; this.stopping = false; this.unexpectedExit = false; this.data = null; this.external = false; this.lastShareAt = null; this.lastAccepted = null;
     const argv = [this.cli(), ...buildQuaiArgs(cfg)];
     this.cmd = `${this.nodeBin()} ${argv.join(' ')}`; // the payout address is the user's own public address; no wallet secret is on this line
     let child;
     try { child = spawnTracked(this.nodeBin(), argv, { env: this.env() }); } catch (e) { return { ok: false, reason: `could not start: ${e.message}` }; }
-    this.proc = child; this.startedAt = this.now(); this.setState('starting');
+    this.proc = child; this.startedAt = this.now(); this.spawnedWallMs = Date.now(); this.setState('starting');
     this.event(`Quai started: ${cfg.quai.mode} mode${cfg.quai.dryRun ? ', DRY RUN (nothing is submitted)' : ''}, payout ${maskAddr(cfg.quai.mode === 'pool' ? cfg.quai.poolAddress : cfg.quai.address)}`);
-    let lastLine = '';
-    const so = lineSplitter((l) => { lastLine = l; this.log(l); }), se = lineSplitter((l) => { lastLine = l; this.log(l, 'warn'); });
+    let lastLine = ''; const stderrRing = [];
+    const so = lineSplitter((l) => { lastLine = l; this.log(l); });
+    const se = lineSplitter((l) => { lastLine = l; stderrRing.push(l); if (stderrRing.length > 25) stderrRing.shift(); this.log(l, 'warn'); });
     child.stdout.setEncoding('utf8').on('data', so); child.stderr.setEncoding('utf8').on('data', se);
-    child.once('error', (e) => { this.lastError = `could not start: ${e.message}`; this.proc = null; this.setState('error'); });
+    child.once('error', (e) => { this.lastError = `could not start: ${e.message}`; this.proc = null; this.ownExitAt = this.now(); this.unexpectedExit = true; this.setState('error'); });
     child.once('exit', (code, sig) => {
       so.flush(); se.flush();
       if (this.proc !== child) return;
       this.proc = null;
-      if (this.stopping || code === 0) { this.setState('stopped'); this.event('Quai stopped'); return; }
-      this.lastError = lastLine || `exit code ${code}${sig ? ` (${sig})` : ""}`;
+      this.ownExitAt = this.now();
+      this.ownLastSnapshotAt = Math.max(this.ownLastSnapshotAt ?? 0, this.data?.at ?? 0);
+      if (this.stopping) { this.setState('stopped'); this.event('Quai stopped'); return; }
+      this.unexpectedExit = true;
+      const picked = pickCrashError(stderrRing, lastLine);
+      if (code === 0) { this.lastError = picked || 'exited with code 0'; this.setState('stopped'); this.event('Quai stopped'); return; }
+      this.lastError = picked || `exit code ${code}${sig ? ` (${sig})` : ""}`;
       this.setState('error'); this.event(`Quai exited with code ${code}: ${this.lastError}`, 'error');
     });
     return { ok: true };
@@ -91,6 +98,7 @@ export class QuaiEngine extends Engine {
     if (this.proc) {
       if (s && s.at >= (this.startedAt || 0) - 500) {
         this.data = s;
+        this.ownLastSnapshotAt = Math.max(this.ownLastSnapshotAt ?? 0, s.at);
         if (this.state === 'starting') { this.setState('running'); this.event('Quai: engine is up, status is flowing'); }
         this.#diff(s);
         if (this.lastAccepted != null && s.shares.accepted > this.lastAccepted && (!this.lastShareAt || this.now() - this.lastShareAt > 2600)) this.lastShareAt = this.now();
@@ -98,7 +106,9 @@ export class QuaiEngine extends Engine {
       }
       return;
     }
-    if (s?.fresh) { this.data = s; this.external = true; this.setState('external'); return; }
+    const ownCutoff = Math.max(this.ownLastSnapshotAt ?? 0, this.ownExitAt ?? 0);
+    const isOtherMiner = Boolean(s?.fresh && (this.ownExitAt == null || s.at > ownCutoff + 1500));
+    if (isOtherMiner) { this.data = s; this.external = true; this.setState('external'); return; }
     if (this.state === 'external') { this.external = false; this.data = null; this.setState('stopped'); }
   }
   #diff(s) {
@@ -108,9 +118,11 @@ export class QuaiEngine extends Engine {
 
   async stop() {
     if (!this.proc) return { ok: false, reason: this.state === 'external' ? 'not started by the hub: stop it where you started it' : 'not running' };
-    this.stopping = true; this.setState('stopping');
+    this.stopping = true; this.unexpectedExit = false; this.setState('stopping');
     await stopTracked(this.proc);
     if (this.proc) { this.proc = null; this.setState('stopped'); }
+    this.ownExitAt = this.now();
+    this.ownLastSnapshotAt = Math.max(this.ownLastSnapshotAt ?? 0, this.data?.at ?? 0);
     this.data = this.data ? { ...this.data, fresh: false } : null;
     return { ok: true };
   }

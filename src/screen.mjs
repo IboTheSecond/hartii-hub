@@ -1,6 +1,7 @@
 // A cell buffer with a diffing flush: only cells that changed since the last frame are written, so a 10 fps animation does not flicker
 // and costs a few bytes per frame. Glyphs are kept to single-width characters (box drawing, blocks, braille), never emoji.
 import { sgr, styleKey } from './theme.mjs';
+import { sanitizeTerminalText } from './format.mjs';
 
 const ASCII_MAP = { '\u2190': '<', '\u2192': '>', '\u2191': '^', '\u2193': 'v', '\u2026': '~', '\u25b8': '>', '\u25b2': '^', '\u25bc': 'v', '\u25cf': '*', '\u25cb': 'o', '\u00b7': '.', '\u2500': '-', '\u2502': '|', '\u2229': 'n', '\u25d0': '|', '\u25d3': '/', '\u25d1': '-', '\u25d2': '\\' };
 /** One-column ASCII stand-in for a glyph (HARTII_HUB_ASCII=1, terminals without box or block glyphs). */
@@ -17,12 +18,15 @@ export class Screen {
   begin() { this.ch.fill(' '); this.st.fill(null); }
   put(x, y, c, style = null) {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
-    const i = y * this.w + x; this.ch[i] = this.ascii ? asciify(c) : c; this.st[i] = style;
+    const ch = String(c || ' ')[0] || ' ';
+    const code = ch.charCodeAt(0);
+    const safe = (code < 0x20 || (code >= 0x7f && code <= 0x9f)) ? ' ' : ch;
+    const i = y * this.w + x; this.ch[i] = this.ascii ? asciify(safe) : safe; this.st[i] = style;
   }
   /** Writes a string; returns the x after the last written cell. maxW clips. */
   text(x, y, str, style = null, maxW = Infinity) {
     let n = 0;
-    for (const c of String(str)) { if (n >= maxW) break; this.put(x + n, y, c, style); n++; }
+    for (const c of sanitizeTerminalText(str)) { if (n >= maxW) break; this.put(x + n, y, c, style); n++; }
     return x + n;
   }
   fill(x, y, w, h, c = ' ', style = null) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put(x + i, y + j, c, style); }

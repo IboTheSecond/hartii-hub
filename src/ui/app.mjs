@@ -5,20 +5,33 @@ import { colorDepth } from '../theme.mjs';
 import { drawFrame, defaultUi, loadScreens, SCREENS } from './frame.mjs';
 import { TABS } from './chrome.mjs';
 import { FIELDS, getPath, checkField } from '../config.mjs';
+import { sanitizeTerminalText } from '../format.mjs';
 
 const ENTER_ALT = '\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[2J';
 export const LEAVE_ALT = '\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l';
 
 export class App {
-  constructor({ hub, out = process.stdout, inp = process.stdin, env = process.env, demo = false, onExit }) {
-    this.hub = hub; this.out = out; this.inp = inp; this.env = env; this.demo = demo; this.onExit = onExit;
+  constructor({ hub, out = process.stdout, inp = process.stdin, env = process.env, demo = false, rigTickMs = 1000, onExit }) {
+    this.hub = hub; this.out = out; this.inp = inp; this.env = env; this.demo = demo; this.rigTickMs = rigTickMs; this.onExit = onExit;
     this.cfg = hub.config || hub.view().cfg;
     this.depth = this.cfg.ui.color !== 'auto' ? (this.cfg.ui.color === 'none' ? 'none' : this.cfg.ui.color) : colorDepth({ env, isTTY: out.isTTY });
     this.ascii = !!this.cfg.ui.ascii || env.HARTII_HUB_ASCII === '1';
     this.ui = defaultUi(); this.ui.motion = this.cfg.ui.motion !== false;
-    this.tab = 'dash'; this.dirty = true; this.quitting = false;
+    this.tab = 'dash'; this.dirty = true; this.quitting = false; this.rigTimer = null;
     this.screen = new Screen(out.columns || 120, out.rows || 36, { ascii: this.ascii });
     this.act = this.#actions();
+  }
+
+  #startRigLoop(rig) {
+    this.#stopRigLoop();
+    this.rigTimer = setInterval(() => {
+      if (!rig.running || this.quitting) { this.#stopRigLoop(); return; }
+      rig.tick().catch(() => {});
+    }, this.rigTickMs);
+    this.rigTimer.unref?.();
+  }
+  #stopRigLoop() {
+    if (this.rigTimer) { clearInterval(this.rigTimer); this.rigTimer = null; }
   }
 
   async run() {
@@ -90,7 +103,7 @@ export class App {
     const self = this;
     const demoBlock = () => { if (self.demo) { self.act.toast('demo mode: no engine is ever started here', 'warn'); return true; } return false; };
     return {
-      toast(text, level = 'info', ms = 4500) { self.ui.toast = { text, level, until: self.hub.view().now + ms }; self.dirty = true; },
+      toast(text, level = 'info', ms = 4500) { self.ui.toast = { text: sanitizeTerminalText(text), level, until: self.hub.view().now + ms }; self.dirty = true; },
       editField(path) {
         const f = FIELDS.find((x) => x.path === path);
         if (f.type === 'bool' || f.type === 'enum') return self.act.adjust(path, 1);
@@ -126,12 +139,12 @@ export class App {
       async toggleRig() {
         if (demoBlock()) return;
         const rig = self.hub.getRig(); await (rig.hw ? null : rig.init());
-        if (rig.running) { await rig.stop(); self.act.toast('rig stopped', 'good'); return; }
+        if (rig.running) { self.#stopRigLoop(); await rig.stop(); self.act.toast('rig stopped', 'good'); return; }
         rig.refresh();
         const el = rig.elig;
-        if (!el.eligible || !el.canStartNow) { self.ui.modal = { type: 'confirm', title: 'Dual rig is not available here', lines: [...[...el.reasons, ...el.warnings].flatMap((m) => wrap(m, 70)), '', 'Start anyway (force)?'], footer: 'y force   n cancel', onYes: async () => { const r = await rig.start({ force: true }); self.act.toast(r.ok ? 'rig starting (forced)' : r.reason, r.ok ? 'warn' : 'error', 7000); } }; return; }
-        const go = async () => { const r = await rig.start(); self.act.toast(r.ok ? 'rig starting' : r.reason, r.ok ? 'good' : 'error', 7000); };
-        const lines = [`CPU: ${rig.plan.cpu.threads} threads (${rig.cfg.rig.cpuEngine}), GPU: ${rig.plan.gpu.name} via hartii-miner KawPoW :${rig.plan.gpu.front.port}`, rig.cfg.quai.dryRun ? 'Quai DRY RUN is on: GPU shares will not be submitted.' : 'Quai is LIVE: shares are submitted.', rig.plan.economics.verdict, '', 'Start the rig?'];
+        if (!el.eligible || !el.canStartNow) { self.ui.modal = { type: 'confirm', title: 'Dual rig is not available here', lines: [...[...el.reasons, ...el.warnings].flatMap((m) => wrap(m, 70)), '', 'Start anyway (force)?'], footer: 'y force   n cancel', onYes: async () => { const r = await rig.start({ force: true }); if (r.ok) self.#startRigLoop(rig); self.act.toast(r.ok ? 'rig starting (forced)' : r.reason, r.ok ? 'warn' : 'error', 7000); } }; return; }
+        const go = async () => { const r = await rig.start(); if (r.ok) self.#startRigLoop(rig); self.act.toast(r.ok ? 'rig starting' : r.reason, r.ok ? 'good' : 'error', 7000); };
+        const lines = [`CPU: ${rig.plan.cpu.threads} threads (${rig.plan.cpu.engine}), GPU: ${rig.plan.gpu.name} via hartii-miner KawPoW :${rig.plan.gpu.front.port}`, rig.cfg.quai.dryRun ? 'Quai DRY RUN is on: GPU shares will not be submitted.' : 'Quai is LIVE: shares are submitted.', rig.plan.economics.verdict, '', 'Start the rig?'];
         self.ui.modal = { type: 'confirm', title: 'Start dual rig', lines: lines.flatMap((m) => (m ? wrap(m, 70) : [''])), footer: 'y start   n cancel', onYes: go };
       },
       async redetect() { if (demoBlock()) return; await self.hub.detectRig(); self.hub.rig?.refresh(); self.act.toast('hardware re-detected', 'good'); },
@@ -140,7 +153,7 @@ export class App {
         const wasOn = !!self.hub.bridge;
         const r = await self.hub.toggleBridge();
         if (!r.ok) self.act.toast(r.reason || 'B3JS bridge failed', 'error', 6000);
-        else self.act.toast(wasOn ? 'B3JS bridge stopped' : `B3JS bridge on :${r.ports?.ws ?? self.cfg.bridge?.wsPort ?? 8001}`, 'good');
+        else self.act.toast(wasOn ? 'B3JS bridge stopped' : `B3JS bridge on :${r.ports?.ws ?? self.cfg.bridge?.wsPort ?? 8001}${self.cfg.quai?.dryRun ? ' (DRY RUN: live flag & shares zeroed)' : ''}`, self.cfg.quai?.dryRun && !wasOn ? 'warn' : 'good');
       },
       async tool(engine, name) { if (demoBlock()) return; const r = await self.hub.runTool(engine, name); self.act.toast(`${engine} ${name}: ${r.ok ? 'done' : r.error || r.reason || 'failed'}`, r.ok ? 'good' : 'warn'); },
       async bench(kind) { if (demoBlock()) return; self.act.toast(`benchmark ${kind} started`, 'info'); const r = await self.hub.runBench(kind); self.act.toast(r.ok ? `benchmark ${kind} done` : r.reason || 'benchmark failed', r.ok ? 'good' : 'warn'); },
@@ -157,6 +170,7 @@ export class App {
   async quit() {
     if (this.quitting) return; this.quitting = true;
     clearInterval(this.timer);
+    this.#stopRigLoop();
     try { await Promise.race([this.hub.close?.(), new Promise((r) => setTimeout(r, 8000))]); } catch { /* the registry kills the rest */ }
     this.restore();
     this.done?.();

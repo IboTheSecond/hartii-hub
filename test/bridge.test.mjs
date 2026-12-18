@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import net from 'node:net';
+import http from 'node:http';
 import { Monotonic, pickDifficulty, toPayload, acceptKey, textFrame, readFrames, startB3Bridge, envConfig } from '../src/bridge/b3js.mjs';
 import { Hub } from '../src/hub.mjs';
 import { defaultConfig } from '../src/config.mjs';
@@ -142,4 +144,112 @@ test('Hub.toggleBridge starts, reports live view state, and closes cleanly on hu
   assert.ok(hub.view().running.some((s) => s.includes('B3JS bridge')));
   await hub.close();
   assert.equal(hub.view().bridge.running, false);
+});
+
+test('dry-run honesty: dryRun:true does not report synthetic shares or running:true as live Quai mining, preserving B3JS wire keys', async () => {
+  const c = counters();
+  // Live session first: 12 real shares
+  const liveP = toPayload(view({ dryRun: false }), c, { now: 1000 });
+  assert.equal(liveP.running, true);
+  assert.equal(liveP.shares_accepted, 12);
+
+  // Switch to dry-run with 900 synthetic shares: must zero running & hashrate and freeze shares_accepted at 12
+  const dryP = toPayload(view({ dryRun: true, data: { ...view().data, shares: { accepted: 900, rejected: 15 } } }), c, { now: 2000 });
+  assert.deepEqual(Object.keys(dryP).sort(), [...SPEC_KEYS].sort());
+  assert.equal(dryP.running, false, 'dry run must zero live running flag');
+  assert.equal(dryP.hashrate, 0, 'dry run must not report live mining hashrate to B3JS');
+  assert.equal(dryP.shares_accepted, 12, 'dry-run synthetic shares must not advance shares_accepted');
+  assert.equal(dryP.shares_rejected, 1);
+
+  await withBridge(() => view({ dryRun: true }), async (b) => {
+    const r = await fetch(`http://127.0.0.1:${b.ports.http}/api/hardware`);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('x-hartii-dry-run'), 'true');
+    const body = await r.json();
+    assert.equal(body.running, false);
+    assert.equal(body.shares_accepted, 0);
+  });
+});
+
+test('security: Host DNS-rebinding & Origin checks, RFC 6455 frame bounds, and half-open close() non-hang', async () => {
+  // 1. Frame bounds: unmasked client frame, oversized control frame (>125B), and oversized payload (>4096B)
+  assert.equal(readFrames(Buffer.from([0x89, 0x02, 0x68, 0x69])).protocolError, true, 'unmasked client frame rejected');
+  const mask = Buffer.from([1, 2, 3, 4]);
+  const bigPing = Buffer.concat([Buffer.from([0x89, 0x80 | 126, 0x00, 126]), mask, Buffer.alloc(126)]);
+  assert.equal(readFrames(bigPing).protocolError, true, 'control frame > 125 bytes rejected');
+  const bigText = Buffer.concat([Buffer.from([0x81, 0x80 | 126, 0x20, 0x00]), mask, Buffer.alloc(0x2000)]);
+  assert.equal(readFrames(bigText).tooBig, true, 'client frame > 4096 bytes rejected');
+
+  await withBridge(() => view(), async (b) => {
+    // 2. HTTP Host rebinding & untrusted Origin rejected with 403; loopback Origin allowed
+    const rebindHttp = await new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port: b.ports.http, path: '/api/hardware', headers: { Host: 'evil.rebind.example:8081' } }, (res) => resolve(res.statusCode));
+      req.on('error', reject); req.end();
+    });
+    assert.equal(rebindHttp, 403, 'DNS-rebinding Host header on HTTP must return 403');
+
+    const badOriginHttp = await fetch(`http://127.0.0.1:${b.ports.http}/api/hardware`, { headers: { Origin: 'https://evil.example' } });
+    assert.equal(badOriginHttp.status, 403, 'untrusted cross-origin HTTP fetch must return 403');
+
+    const okOriginHttp = await fetch(`http://127.0.0.1:${b.ports.http}/api/hardware`, { headers: { Origin: 'http://localhost:5173' } });
+    assert.equal(okOriginHttp.status, 200, 'loopback Origin HTTP fetch must succeed');
+
+    // 3. WS upgrade with untrusted Origin or bad Host rejected with 403
+    const wsUpgradeStatus = (headers) => new Promise((resolve, reject) => {
+      const s = net.connect(b.ports.ws, '127.0.0.1', () => {
+        s.write([
+          'GET /ws HTTP/1.1',
+          `Host: ${headers.Host || `127.0.0.1:${b.ports.ws}`}`,
+          'Upgrade: websocket',
+          'Connection: Upgrade',
+          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+          'Sec-WebSocket-Version: 13',
+          ...(headers.Origin ? [`Origin: ${headers.Origin}`] : []),
+          '', '',
+        ].join('\r\n'));
+      });
+      let head = '';
+      s.setEncoding('utf8');
+      s.on('data', (d) => { head += d; const m = head.match(/^HTTP\/1\.1 (\d+)/); if (m) { s.destroy(); resolve(Number(m[1])); } });
+      s.on('error', reject);
+    });
+    assert.equal(await wsUpgradeStatus({ Host: 'evil.rebind.example:8001' }), 403);
+    assert.equal(await wsUpgradeStatus({ Origin: 'https://evil.example' }), 403);
+    assert.equal(await wsUpgradeStatus({ Origin: 'http://127.0.0.1:3000' }), 101);
+  });
+
+  // 4. Half-open TCP peer sending WS close frame without closing TCP must not hang bridge.close()
+  const b2 = await startB3Bridge({ getQuaiView: () => view(), wsPort: 0, httpPort: 0, intervalMs: 100 });
+  const halfOpen = net.connect({ host: '127.0.0.1', port: b2.ports.ws, allowHalfOpen: true });
+  await new Promise((resolve, reject) => {
+    halfOpen.once('connect', () => {
+      halfOpen.write([
+        'GET /ws HTTP/1.1',
+        `Host: 127.0.0.1:${b2.ports.ws}`,
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+        'Sec-WebSocket-Version: 13',
+        '', '',
+      ].join('\r\n'));
+    });
+    let buf = Buffer.alloc(0);
+    halfOpen.on('data', (d) => {
+      buf = Buffer.concat([buf, d]);
+      if (buf.includes('\r\n\r\n')) {
+        halfOpen.write(Buffer.from([0x88, 0x80, 1, 2, 3, 4])); // masked close frame, keep TCP half-open
+        setTimeout(resolve, 80);
+      }
+    });
+    halfOpen.on('error', reject);
+  });
+  try {
+    const res = await Promise.race([
+      b2.close().then(() => 'closed'),
+      new Promise((r) => setTimeout(() => r('hung'), 1800)),
+    ]);
+    assert.equal(res, 'closed', 'bridge.close() must destroy lingering half-open sockets and resolve fast');
+  } finally {
+    halfOpen.destroy();
+  }
 });

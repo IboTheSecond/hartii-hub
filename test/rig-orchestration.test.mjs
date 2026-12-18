@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Hub } from '../src/hub.mjs';
 import { Rig } from '../src/rig/rig.mjs';
+import { makeCandidateFetcher } from '../src/rig/candidates.mjs';
 import { probeExecutable } from '../src/engines/external.mjs';
 import { killAllSync } from '../src/proc.mjs';
 import { testConfig, tmp, waitFor, alive, XMR, QUAI } from './helpers/util.mjs';
@@ -16,8 +17,10 @@ const goodHw = () => ({ platform: 'win32', cpu: { model: 'Ryzen 7 5700X', physic
   gpus: [{ name: 'NVIDIA GeForce RTX 4070', vendor: 'nvidia', kind: 'discrete', vramMB: 12288, powerLimitW: 200, vramSource: 'nvidia-smi' }], power: { source: 'ac', percent: null, hasBattery: false }, tempC: null });
 
 async function boot({ hw = goodHw(), cfgPatch = {}, power = { source: 'ac' }, gpuTemp = null, candidates = async () => [], backoff } = {}) {
-  const cfg = testConfig(); cfg.quai.dryRun = true;
-  cfg.rig.gpuMiner.path = FAKE_GPU; cfg.rig.xmrig.path = FAKE_XMRIG; cfg.rig.xmrig.httpPort = 18080 + Math.floor(Math.random() * 500);
+  const cfg = testConfig(); cfg.quai.dryRun = true; cfg.rig.lowPriority = false;
+  cfg.rig.gpuMiner.path = FAKE_GPU;
+  if (cfgPatch.cpuEngine === 'xmrig') cfg.rig.xmrig.path = FAKE_XMRIG;
+  cfg.rig.xmrig.httpPort = 18080 + Math.floor(Math.random() * 500);
   Object.assign(cfg.rig, cfgPatch);
   const home = tmp('hhub-rig-');
   const hub = new Hub({ config: cfg, configFile: join(home, 'config.json'), env: { ...process.env, HARTII_HUB_HOME: home } });
@@ -131,4 +134,86 @@ test('probeExecutable: missing path, a directory, and a good one with its versio
   assert.match((await probeExecutable(join(here, 'nope.exe'))).reason, /does not exist/);
   assert.match((await probeExecutable(here)).reason, /not a file/);
   const ok = await probeExecutable(FAKE_GPU); assert.equal(ok.ok, true); assert.equal(ok.version, '0.26.8');
+});
+
+test('config isolation: editing Settings during a rig run does not persist temporary plan overrides, and rig.stop preserves user edits', async () => {
+  const t = await boot();
+  delete t.cfg.rig.lowPriority;
+  t.cfg.quai.cpuThreads = 3;
+  t.cfg.monero.threads = 2;
+  const altQuai = '0x0022222222222222222222222222222222222222';
+  const r = await t.rig.start();
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(t.hub.setField('monero.pool', 'pool.example.org:4444').ok, true);
+  assert.equal(t.hub.setField('quai.address', altQuai).ok, true);
+  const diskWhileRunning = JSON.parse(readFileSync(join(t.home, 'config.json'), 'utf8'));
+  assert.equal(diskWhileRunning.quai.cpuThreads, 3, 'temporary rig quai.cpuThreads=0 must not leak to config.json');
+  assert.equal(diskWhileRunning.monero.threads, 2, 'temporary rig monero.threads=7 must not leak to config.json');
+  assert.equal('lowPriority' in diskWhileRunning.rig, false, 'temporary rig lowPriority must not leak to config.json');
+  assert.equal(diskWhileRunning.quai.address, altQuai);
+  await t.rig.stop();
+  assert.equal(t.hub.config.quai.address, altQuai, 'rig.stop must not revert payout address edited during run');
+  assert.equal(t.hub.config.monero.pool, 'pool.example.org:4444', 'rig.stop must not revert pool edited during run');
+  assert.equal(t.hub.config.quai.cpuThreads, 3);
+  assert.equal(t.hub.config.monero.threads, 2);
+});
+
+test('exit-code-0 supervision: an engine exiting unexpectedly with code 0 backs off and gives up after maxInWindow', async () => {
+  const dir = tmp('hhub-exit0-');
+  const countFile = join(dir, 'spawns.txt');
+  const exit0Gpu = join(dir, 'exit0-gpu.mjs');
+  writeFileSync(exit0Gpu, [
+    'import { appendFileSync } from "node:fs";',
+    'if (process.argv.includes("--version")) { console.log("Exit0GPU v1.0.0"); process.exit(0); }',
+    `appendFileSync(${JSON.stringify(countFile)}, "1\\n");`,
+    'setTimeout(() => { console.log("unknown flag, exiting 0"); process.exit(0); }, 40);',
+  ].join('\n'));
+  const t = await boot({ cfgPatch: { gpuMiner: { path: exit0Gpu, args: ['--bad'] } }, backoff: { baseMs: 40, maxMs: 160, maxInWindow: 2, windowMs: 60_000 } });
+  await t.rig.start();
+  await waitFor(async () => { await t.rig.tick(); return t.rig.view().decisions.some((d) => /giving up/i.test(d.text)); }, 10_000);
+  const spawns = readFileSync(countFile, 'utf8').trim().split('\n').length;
+  assert.ok(spawns <= 3, `expected <= 3 spawns before give-up, got ${spawns}`);
+  assert.ok(t.rig.view().gaveUp.includes('gpu'));
+  await t.rig.stop();
+});
+
+test('quai pool mode guard: rig.start refuses pool mode because KawPoW is disabled, and planRig notes it', async () => {
+  const t = await boot();
+  t.cfg.quai.mode = 'pool';
+  t.cfg.quai.poolAddress = QUAI;
+  t.rig.refresh();
+  assert.ok(t.rig.plan.notes.some((n) => /pool.*KawPoW/i.test(n)), 'planRig must warn that pool mode disables KawPoW');
+  const r = await t.rig.start();
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /pool.*KawPoW|KawPoW.*pool/i);
+});
+
+test('rig.xmrig.path consistency: setting rig.xmrig.path selects xmrig in both planRig and rig.cpuEngine()', async () => {
+  const t = await boot();
+  t.cfg.rig.cpuEngine = 'hartii-randomx';
+  t.cfg.rig.xmrig = { ...t.cfg.rig.xmrig, path: FAKE_XMRIG };
+  t.rig.refresh();
+  assert.equal(t.rig.plan.cpu.engine, 'xmrig');
+  assert.equal(t.rig.cpuEngine().id, 'xmrig');
+});
+
+test('first-tick profit switcher safety & live economics: waits for Quai KawPoW measurement before switching, and populates live plan economics', async () => {
+  const t = await boot();
+  t.cfg.rig.gpuCandidates = [{ id: 'worse-alt', label: 'Worse Alt', revenueUsdPerDay: 0.01, powerW: 190, path: FAKE_GPU, args: ['--worse'] }];
+  t.rig.fetchCandidates = makeCandidateFetcher(t.hub, () => t.rig);
+  await t.rig.start();
+  // Immediately after start, GPU hashrate is still 0: evaluateProfit must NOT hijack the GPU onto worse-alt
+  await t.rig.evaluateProfit();
+  assert.equal(t.rig.gpuMiner.candidate, null, 'must stay on default Quai KawPoW while GPU hashrate is still unmeasured');
+
+  // Once both GPU and CPU hash, evaluateProfit prices Quai KawPoW and updates live plan.economics
+  await waitFor(async () => {
+    await t.rig.tick();
+    const v = t.rig.view();
+    return (v.roles.gpu?.hashrate || 0) > 0 && (v.roles.cpu?.hashrate || 0) > 0;
+  }, 12_000);
+  await t.rig.evaluateProfit();
+  assert.equal(t.rig.view().switcher.current, 'quai-kawpow', 'Quai KawPoW beats worse-alt once measured');
+  assert.equal(typeof t.rig.view().plan.economics.netUsdPerDay, 'number', 'live RIG plan economics must compute real netUsdPerDay');
+  await t.rig.stop();
 });

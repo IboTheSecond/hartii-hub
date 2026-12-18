@@ -1,7 +1,9 @@
 // Parsers for what the engines print. Each format below was read from the engine's own source and checked against output
 // captured from the real engine (see test/fixtures). Unknown lines return null: the hub never guesses.
 
-export const stripAnsi = (s) => String(s).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+import { stripAnsiAll } from './format.mjs';
+
+export const stripAnsi = (s) => stripAnsiAll(s);
 const TS = /^\[(?:\d\d:\d\d:\d\d|\s*[\d.]+s)\]\s*/;
 const num = (x) => (x == null ? null : Number(x));
 

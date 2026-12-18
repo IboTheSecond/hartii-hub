@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnTracked, killAllSync, registry, stopTracked } from '../src/proc.mjs';
+import { spawnTracked, killAllSync, killPidTreeSync, registry, stopTracked, verifyRecordedProcesses } from '../src/proc.mjs';
 import { testConfig, tmp, waitFor, alive, readPids, FAKE_RX } from './helpers/util.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/hartii-hub.mjs', import.meta.url));
@@ -76,4 +76,32 @@ test('SIGTERM to the hub kills the engine tree (POSIX only: Windows cannot deliv
   const { child, grandchild } = readPids(pidFile);
   c.kill('SIGTERM');
   await waitFor(() => !alive(child) && !alive(grandchild), 6000);
+});
+
+test('killPidTreeSync kills a non-detached (non-group-leader) process by numeric pid', async () => {
+  const c = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore', detached: false });
+  try {
+    assert.equal(alive(c.pid), true);
+    killPidTreeSync(c.pid);
+    await waitFor(() => !alive(c.pid), 5000);
+  } finally {
+    try { c.kill('SIGKILL'); } catch { /* already dead */ }
+  }
+});
+
+test('verifyRecordedProcesses matches a real process and rejects a reused pid with wrong command or start timestamp', async () => {
+  const startedAt = Date.now();
+  const c = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)', '--', '--marker-hartii-test'], { stdio: 'ignore' });
+  try {
+    const res = verifyRecordedProcesses([
+      { pid: c.pid, startedAt, cmdHint: 'marker-hartii-test' },
+      { pid: c.pid, startedAt, cmdHint: 'hartii-hub' },
+      { pid: c.pid, startedAt: startedAt - 600_000, cmdHint: 'marker-hartii-test' },
+    ]);
+    assert.equal(res[0].verified, true, `expected match, got ${JSON.stringify(res[0])}`);
+    assert.equal(res[1].verified, false, 'wrong cmdHint must fail verification');
+    assert.equal(res[2].verified, false, 'stale start timestamp must fail verification');
+  } finally {
+    try { c.kill('SIGKILL'); } catch { /* ignore */ }
+  }
 });

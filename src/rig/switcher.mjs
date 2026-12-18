@@ -4,7 +4,8 @@ const ABS_FLOOR = 0.02; // USD/day: percentages are meaningless around zero
 
 export class ProfitSwitcher {
   constructor({ usdPerKwh = 0.12, hysteresisPct = 10, minMs = 30 * 60e3 } = {}) { Object.assign(this, { usdPerKwh, hysteresisPct, minMs, current: null, pending: null, log: [] }); }
-  net(c) { return c.revenueUsdPerDay - ((c.powerW || 0) * 24 / 1000) * this.usdPerKwh; }
+  isValid(c) { return Boolean(c && typeof c.id === 'string' && c.id.trim() && Number.isFinite(c.revenueUsdPerDay) && c.revenueUsdPerDay >= 0 && Number.isFinite(c.powerW) && c.powerW > 0); }
+  net(c) { return this.isValid(c) ? c.revenueUsdPerDay - (c.powerW * 24 / 1000) * this.usdPerKwh : -Infinity; }
   #note(t, action, reason) {
     const last = this.log[this.log.length - 1];
     if (last && last.action === action && last.reason === reason && (action === 'stay' || action === 'wait')) return;
@@ -12,7 +13,8 @@ export class ProfitSwitcher {
   }
   /** @returns {{action:'init'|'stay'|'wait'|'switch', reason:string, from?:string, to?:string}} */
   feed(candidates, now) {
-    const scored = candidates.map((c) => ({ ...c, net: this.net(c) })).sort((a, b) => b.net - a.net);
+    const valid = (candidates || []).filter((c) => this.isValid(c));
+    const scored = valid.map((c) => ({ ...c, net: this.net(c) })).sort((a, b) => b.net - a.net);
     const done = (d) => { this.#note(now, d.action, d.reason); return d; };
     if (!scored.length) return done({ action: 'stay', reason: 'no candidates' });
     const inc = scored.find((c) => c.id === this.current);

@@ -35,7 +35,7 @@ function control(ctx, x, y, w, h) {
 
 function lanes(ctx, x, y, w, h) {
   const { s, g, v } = ctx, d = v.quai.data;
-  const r = card(ctx, x, y, w, h, 'LANES', { titleStyle: S.quai, right: d ? `${d.mode} mode` : '' });
+  const r = card(ctx, x, y, w, h, 'LANES', { titleStyle: S.quai, right: d ? (d.fresh ? `${d.mode} mode` : `${d.mode} · STALE ${fmtDur(d.ageSec)}`) : '' });
   const head = ['LANE', 'PORT', 'HEIGHT', 'TEMPLATE', 'HITS', 'SUBMIT', 'OK', 'REJ'];
   const cx = [0, 12, 19, 27, 37, 43, 50, 55];
   tableHead(ctx, r, r.y, head, cx);
@@ -56,10 +56,11 @@ function lanes(ctx, x, y, w, h) {
   s.text(r.x, yy + 1, 'Hathor lane', S.muted); s.text(r.x + 17, yy + 1, d.hathor.active ? `merge-mining on SHA jobs (${d.hathor.payout === 'own' ? 'own address' : 'pooled, 10% in QUAI'})` : d.hathor.skip ? `off this job: ${d.hathor.skip}` : 'off', d.hathor.active ? S.ink : S.muted, r.w - 17);
   clearRow(s, r.x, yy + 2, r.w);
   const br = v.bridge;
-  const brText = br?.running ? `B3JS :${br.wsPort} (${br.clients} client${br.clients === 1 ? '' : 's'})` : br?.error ? `B3JS err` : 'B3JS off (b)';
+  const brText = br?.running ? `B3JS :${br.wsPort} (${br.clients} client${br.clients === 1 ? '' : 's'})${br.dryRun ? ' DRY-RUN' : ''}` : br?.error ? `B3JS err` : 'B3JS off (b)';
   s.text(r.x, yy + 2, 'no-leak guard', S.muted);
   s.text(r.x + 17, yy + 2, trunc(`${d.guard ? `${d.guard.state} (${d.guard.mode})` : '-'}  |  ${brText}`, r.w - 17), br?.running ? S.up : S.ink);
-  hrLine(ctx, r.x, r.y + r.h - 1, r.w, d.hashrate.total, v.hist.quai);
+  hrLine(ctx, r.x, r.y + r.h - 1, r.w, d.hashrate.total, v.hist.quai, d.fresh ? S.upB : S.warn);
+  if (!d.fresh) s.text(r.x + 12, r.y + r.h - 1, `STALE (${fmtDur(d.ageSec)} old)`, S.warnB);
 }
 
 function workers(ctx, x, y, w, h) {

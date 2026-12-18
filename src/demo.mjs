@@ -48,8 +48,8 @@ export function demoView({ scenario = 'mining', now = DEMO_NOW, cores = 12 } = {
     : { id: 'quai', state: 'running', pid: 18344, running: true, external: false, data: qdata, lastError: null, startedAt: now - 5412000, tools: {}, lastShareAt: building ? now - 9000 : now - 1700, cpuThreads: 0, mode: 'solo', dryRun: true, cmdline: `node cli.mjs start --plain --mode solo --quai ${DEMO_QUAI} --host 127.0.0.1 --dry-run` };
 
   const t = (m, s) => now - (m * 60 + s) * 1000;
-  const events = scenario === 'idle' ? [{ t: t(0, 4), src: 'hub', level: 'info', text: 'hartii-hub 0.5.0 ready. Nothing is running.' }] : [
-    { t: t(41, 12), src: 'hub', level: 'info', text: 'hartii-hub 0.5.0 ready. Dry run is on for Quai.' },
+  const events = scenario === 'idle' ? [{ t: t(0, 4), src: 'hub', level: 'info', text: 'hartii-hub 0.8.0 ready. Nothing is running.' }] : [
+    { t: t(41, 12), src: 'hub', level: 'info', text: 'hartii-hub 0.8.0 ready. Dry run is on for Quai.' },
     { t: t(40, 2), src: 'quai', level: 'info', text: 'Quai started: solo mode, DRY RUN (nothing is submitted), payout 0x0012...5678' },
     { t: t(39, 51), src: 'quai', level: 'info', text: 'Quai: engine is up, status is flowing' },
     { t: t(33, 20), src: 'quai', level: 'info', text: 'Quai: worker connected: rig1 (192.168.1.40) on sha' },
@@ -62,7 +62,7 @@ export function demoView({ scenario = 'mining', now = DEMO_NOW, cores = 12 } = {
     { t: t(0, 3), src: 'quai', level: 'warn', text: 'Quai: SHA-256 share rejected (stale) from bitaxe1' },
   ];
   const logs = events.map((e) => ({ ...e, text: `* ${e.text}` }));
-  if (scenario !== 'idle') for (let i = 0; i < 24; i++) logs.push({ t: t(0, 60 - i * 2), src: i % 3 === 0 ? 'monero' : 'quai', level: 'info', text: i % 3 === 0 ? `[${new Date(t(0, 60 - i * 2)).toISOString().slice(11, 19)}] ${(985 + i * 0.3).toFixed(1)} H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff 10000` : ['Hartii Miner 0.7.0 (MIT, open source, no fee on Quai)', '  Quai: your hash earns Quai paid to 0x0012...5678', 'SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335', 'worker connected: rig1 (192.168.1.40) on sha'][i % 4] });
+  if (scenario !== 'idle') for (let i = 0; i < 24; i++) logs.push({ t: t(0, 60 - i * 2), src: i % 3 === 0 ? 'monero' : 'quai', level: 'info', text: i % 3 === 0 ? `[${new Date(t(0, 60 - i * 2)).toISOString().slice(11, 19)}] ${(985 + i * 0.3).toFixed(1)} H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff 10000` : ['Hartii Miner 0.8.0 (MIT, open source, no fee on Quai)', '  Quai: your hash earns Quai paid to 0x0012...5678', 'SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335', 'worker connected: rig1 (192.168.1.40) on sha'][i % 4] });
   logs.sort((a, b) => a.t - b.t);
 
   const bench = parseRandomxBench(fx('randomx-bench.txt'));
@@ -140,7 +140,7 @@ export function demoRigView(scenario = 'rig', now = DEMO_NOW) {
       { t: t(69, 41), kind: 'engine', text: 'gpuminer started (external, user-installed, v0.26.8)' },
       { t: t(48, 12), kind: 'guard', text: 'GPU at 84 C (cutoff 83 C): GPU miner stopped' },
       { t: t(44, 3), kind: 'guard', text: 'GPU cooled to 71 C: resuming' },
-      { t: t(21, 0), kind: 'switch', text: 'challenger pearl (net +1.53 USD/day) beats quai-kawpow (-0.32): waiting, held 21 of 30 min' },
+      { t: t(21, 0), kind: 'switch', text: 'challenger pearl (net +1.26 USD/day) beats quai-kawpow (-0.32): waiting, held 21 of 30 min' },
       { t: t(0, 30), kind: 'switch', text: 'quai-kawpow stays until pearl has held 30 min' },
     ] };
   return v;

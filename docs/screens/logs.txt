@@ -1,5 +1,5 @@
 ───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
-  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.7.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.8.0                                                 DEMO DATA: nothing is running
   ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
   ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  985.40 H/s                           cpu 83%  ram 63%
   1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP   8 RIG           tab/←→ switch  1-8 jump  q quit
@@ -9,11 +9,11 @@
 │·18:03:14  quai      Quai: your hash earns Quai paid to 0x0012...5678                                                 │
 │ 18:03:16  quai    SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335                                  │
 │·18:03:18  monero  [18:03:18] 985.9 H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff… │
-│ 18:03:20  quai    Hartii Miner 0.7.0 (MIT, open source, no fee on Quai)                                              │
+│ 18:03:20  quai    Hartii Miner 0.8.0 (MIT, open source, no fee on Quai)                                              │
 │·18:03:22  quai      Quai: your hash earns Quai paid to 0x0012...5678                                                 │
 │ 18:03:24  monero  [18:03:24] 986.8 H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff… │
 │·18:03:26  quai    worker connected: rig1 (192.168.1.40) on sha                                                       │
-│ 18:03:28  quai    Hartii Miner 0.7.0 (MIT, open source, no fee on Quai)                                              │
+│ 18:03:28  quai    Hartii Miner 0.8.0 (MIT, open source, no fee on Quai)                                              │
 │·18:03:30  monero  [18:03:30] 987.7 H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff… │
 │ 18:03:32  quai    SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335                                  │
 │·18:03:34  quai    worker connected: rig1 (192.168.1.40) on sha                                                       │
@@ -21,12 +21,12 @@
 │·18:03:38  quai      Quai: your hash earns Quai paid to 0x0012...5678                                                 │
 │ 18:03:40  quai    SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335                                  │
 │·18:03:42  monero  [18:03:42] 989.5 H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff… │
-│ 18:03:44  quai    Hartii Miner 0.7.0 (MIT, open source, no fee on Quai)                                              │
+│ 18:03:44  quai    Hartii Miner 0.8.0 (MIT, open source, no fee on Quai)                                              │
 │·18:03:46  quai      Quai: your hash earns Quai paid to 0x0012...5678                                                 │
 │ 18:03:48  monero  [18:03:48] 990.4 H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff… │
 │·18:03:50  quai    * Quai: worker connected: gpu1 (192.168.1.42) on kawpow                                            │
 │ 18:03:50  quai    worker connected: rig1 (192.168.1.40) on sha                                                       │
-│·18:03:52  quai    Hartii Miner 0.7.0 (MIT, open source, no fee on Quai)                                              │
+│·18:03:52  quai    Hartii Miner 0.8.0 (MIT, open source, no fee on Quai)                                              │
 │ 18:03:54  monero  [18:03:54] 991.3 H/s | shares 7 ok / 0 rejected | height 3412345 | ~10.2 s/share expected at diff… │
 │·18:03:56  quai    SHA-256 stratum :3333   Scrypt stratum :3334   KawPoW (GPU) :3335                                  │
 │ 18:03:58  quai    worker connected: rig1 (192.168.1.40) on sha                                                       │

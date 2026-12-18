@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { Screen } from '../src/screen.mjs';
 import { colorDepth, sgr, S } from '../src/theme.mjs';
 import { makeGlyphs, sparkline, meter, panel, camelWalkRow, spinnerFrame } from '../src/widgets.mjs';
+import { demoView, demoRigView } from '../src/demo.mjs';
+import { renderText, loadScreens } from '../src/ui/frame.mjs';
+import { Engine } from '../src/engines/engine.mjs';
 
 test('colorDepth: NO_COLOR, non-TTY, COLORTERM, TERM fallbacks', () => {
   assert.equal(colorDepth({ env: { NO_COLOR: '1', COLORTERM: 'truecolor' }, isTTY: true }), 'none');
@@ -80,4 +83,49 @@ test('camel walks across the bar left to right and the spinner cycles', () => {
   assert.ok(pos(a) < pos(b) && pos(b) < pos(c) || pos(a) === 0, `${pos(a)} ${pos(b)} ${pos(c)}`);
   assert.notEqual(spinnerFrame(0, g), spinnerFrame(1, g));
   assert.equal(spinnerFrame(0, g), spinnerFrame(g.spinner.length, g));
+});
+
+test('terminal escape injection defense: Screen and Engine strip OSC 52, unterminated OSC, CSI, DCS and control bytes', () => {
+  const s = new Screen(40, 2);
+  const hostile = 'ok\x1b]52;c;MHgwMEFBQUFB\x07Low\x1b[2J diff\x1b]0;unterminated-title';
+  s.text(0, 0, hostile, S.ink);
+  s.put(0, 1, '\x1b', S.ink);
+  s.put(1, 1, '\x07', S.ink);
+  const plain = s.toText();
+  const ansi = s.flush('truecolor');
+  assert.ok(!plain.includes('\x1b') && !plain.includes('\x07'), `control bytes leaked into toText: ${JSON.stringify(plain)}`);
+  assert.ok(!plain.includes('52;c;'), `OSC 52 payload leaked into screen cells: ${JSON.stringify(plain)}`);
+  assert.match(plain, /okLow diff/);
+  assert.ok(!ansi.includes('\x1b]') && !ansi.includes('\x07') && !ansi.includes('\x1b[2J'), `hostile escapes leaked into flush: ${JSON.stringify(ansi)}`);
+
+  const e = new Engine('monero', { getConfig: () => ({ paths: {} }) });
+  const logs = [], events = [];
+  e.on('log', (l) => logs.push(l.text));
+  e.on('event', (ev) => events.push(ev.text));
+  e.log(hostile);
+  e.event(hostile);
+  assert.match(logs[0], /^[^\x00-\x1f\x7f-\x9f]*$/);
+  assert.match(events[0], /^[^\x00-\x1f\x7f-\x9f]*$/);
+  assert.ok(!logs[0].includes('52;c;'));
+});
+
+test('stale engine snapshots are visibly marked STALE on Dashboard, Quai, and RIG screens and suppress stale QUAI/day estimates', async () => {
+  await loadScreens();
+  const v = demoView();
+  v.demo = false;
+  v.quai.data = { ...v.quai.data, fresh: false, ageSec: 600 };
+  const dashTxt = renderText({ v, tab: 'dash' }, 120, 36);
+  const quaiTxt = renderText({ v, tab: 'quai' }, 120, 36);
+  assert.match(dashTxt, /STALE/i);
+  assert.doesNotMatch(dashTxt, /QUAI\/day/, 'stale snapshot must not display live QUAI/day estimate on dashboard');
+  assert.match(quaiTxt, /STALE/i);
+
+  const rv = demoRigView('rig');
+  rv.demo = false;
+  rv.quai.data = { ...rv.quai.data, fresh: false, ageSec: 600 };
+  rv.rig.roles.front = rv.quai;
+  rv.rig.roles.gpu = { ...rv.rig.roles.gpu, stale: true, statsAgeSec: 90 };
+  const rigTxt = renderText({ v: rv, tab: 'rig' }, 120, 36);
+  assert.match(rigTxt, /STALE/i);
+  assert.doesNotMatch(rigTxt, /QUAI\/day/, 'stale snapshot must not display live QUAI/day estimate on RIG screen');
 });

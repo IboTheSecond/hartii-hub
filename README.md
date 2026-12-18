@@ -1,19 +1,19 @@
 # hartii-hub
 
-**0.7.0 dual-rig & B3JS bridge**: a discrete GPU mines Quai (KawPoW — recommended via user-installed `T-Rex`/`lolMiner`, or native `hartii-kawpow` beta) while the CPU mines Monero (RandomX — recommended via user-installed `XMRig`, or native `hartii-rx` beta), fronted by `hartii-miner` v0.8.0 (`dryRun: true` and `hathor: false` by default) and orchestrated from one terminal with a resource plan, live B3JS bridge toggle (`b` on Quai screen), thermal/battery guards, and a GPU profit switcher.
+**0.8.0 dual-rig & B3JS bridge**: a discrete GPU mines Quai (KawPoW — recommended via user-installed `T-Rex`/`lolMiner`, or native `hartii-kawpow` beta) while the CPU mines Monero (RandomX — recommended via user-installed `XMRig`, or native `hartii-rx` beta), fronted by `hartii-miner` v0.8.0 (`dryRun: true` and `hathor: false` by default) and orchestrated from one terminal with a resource plan, live B3JS bridge toggle (`b` on Quai screen), thermal/battery guards, and a GPU profit switcher.
 
 ## Honest Dual-Rig Economics (spot revenue vs wall power — usually negative net)
 
-> **Warning: do not assume desktop mining is profitable.** At typical residential electricity (`$0.12/kWh`), desktop GPU + CPU mining currently **loses money on spot prices** unless your power is free/surplus or you mine purely to accumulate tokens. Run `hartii-hub rig plan` with your own `usdPerKwh` before running hardware.
+> **Warning: do not assume desktop mining is profitable.** At typical residential electricity (`$0.12/kWh`), desktop GPU + CPU mining currently **loses money on spot prices** unless your power is free/surplus or you mine purely to accumulate tokens. Run `hartii-hub rig plan --gpu-mhs <N> --cpu-khs <N>` with your own `usdPerKwh` before running hardware.
 
-Illustrative figures from Cyprus-1 & Monero network parameters (`2026-12-16`, subject to difficulty and spot swings; assumes user-installed production miners — native `hartii-kawpow` and `hartii-rx` are **beta / unbenched**):
+Reconciled with [docs/dual-rig.md §8](docs/dual-rig.md) (`2026-12-14/16` Cyprus-1 & Monero network parameters; `0.00363 USD/MH/s-day` KawPoW, `0.0235 USD/kH/s-day` RandomX; assumes user-installed production miners — native `hartii-kawpow` and `hartii-rx` are **beta / unbenched**):
 
-| Example Desktop (GPU + CPU) | Gross Quai KawPoW | Gross Monero XMR | Combined Gross / day | Est. Wall Power @ `$0.12/kWh` | **Est. Net / day** |
-|---|---|---|---|---|---|
-| RTX 4070 (~25 MH/s, ~140 W) + Ryzen 7 7700X (~10.5 kH/s, ~65 W) | ~21.9 QUAI (~$0.12) | ~0.00071 XMR (~$0.25) | **~$0.37 / day** | ~-$0.59 / day (205 W) | **~-$0.22 / day (loss)** |
-| RTX 4090 (~55 MH/s, ~315 W) + Ryzen 9 7950X (~21.0 kH/s, ~105 W) | ~48.2 QUAI (~$0.26) | ~0.00140 XMR (~$0.49) | **~$0.75 / day** | ~-$1.21 / day (420 W) | **~-$0.46 / day (loss)** |
+| Example Desktop (GPU + CPU) | Gross Quai KawPoW | Gross Monero XMR | Combined Gross / day | Est. Wall Power @ `$0.12/kWh` | **Est. Net / day** | Status |
+|---|---|---|---|---|---|---|
+| RTX 4070 (~30 MH/s, 150 W) + Ryzen 7 5700X (10.3 kH/s, 65 W) | ~30.0 MH/s (~$0.11) | ~10.3 kH/s (~$0.24) | **~$0.35 / day** | ~-$0.62 / day (215 W) | **~-$0.27 / day (loss)** | sourced (`docs/dual-rig.md` §8) |
+| RTX 4090 (~60 MH/s, 300 W) + Ryzen 9 7950X (~22.0 kH/s, 170 W) | ~60.0 MH/s (~$0.22) | ~22.0 kH/s (~$0.52) | **~$0.74 / day** | ~-$1.35 / day (470 W) | **~-$0.62 / day (loss)** | estimate (`docs/dual-rig.md` §8) |
 
-*(Power estimates exclude motherboard/PSU losses. Actual net is lower once platform overhead is included.)*
+*(Power estimates exclude motherboard/PSU losses (~50–60 W idle); actual net is lower once platform overhead is included. `config.rig.cpuWatts` defaults to `65 W`; adjust it in `config.json` for 105–170 W desktop CPUs.)*
 
 One terminal for the Hartii miners: the **Quai** miner ([hartii-miner](../hartii-miner-oss)) and the **Monero** miner ([hartii-randomx](../hartii-randomx)), in one cypherpunk screen with a hint of camel. MIT, zero dependencies, Node 20+. Windows Terminal, PowerShell and Linux.
 
@@ -60,13 +60,13 @@ Colour: truecolor, 256, 16, or none. `NO_COLOR`, non-TTY and `TERM=dumb` give no
 - **Resource guard:** asks before the Quai CPU lane and Monero full mode run together, when threads leave fewer than 2 cores free, when full mode starts with under ~2.8 GB free RAM, or when the Quai pool binds beyond loopback without an allow list. Default Monero threads = cores minus 2. Laptop detection is best effort (battery present); "unknown" is treated as a possible laptop.
 - Benchmarks: the SHA-256d probe is the hub's own 1.5 s `node:crypto` yardstick, not hartii-miner's engine. A CPU is a toy for both coins.
 
-## Dual rig (0.2.0)
+## Dual rig (0.8.0)
 
 ```
-hartii-hub rig detect [--json]     # hardware report + eligibility (exit 1 if not dual-capable)
-hartii-hub rig plan [--json]       # threads = min(cores-1, L3/2), RAM, GPU limits, engines, honest money line
-hartii-hub rig start [--seconds N] [--force]   # Quai front + GPU miner + CPU engine, Quai dry run by default
-hartii-hub rig stop                # kills only the pids recorded in ~/.hartii-hub/rig.json
+hartii-hub rig detect [--json]                              # hardware report + eligibility (exit 1 if not dual-capable)
+hartii-hub rig plan [--gpu-mhs N --cpu-khs N] [--json]      # threads = min(cores-1, L3/2), RAM, GPU limits, engines, honest money line
+hartii-hub rig start [--seconds N] [--force]                # Quai front + GPU miner + CPU engine, Quai dry run by default
+hartii-hub rig stop                                         # verifies process identity & kills only pids recorded in ~/.hartii-hub/rig.json
 ```
 
 Our own zero-dependency pure-Rust engines (`hartii-rx` v1.2+ for CPU RandomX, `hartii-kawpow` v0.4+ for Vulkan GPU KawPoW, and `hartii-miner` v0.7+ with `hartii-sha` as the Quai Stratum front) are auto-discovered from sibling checkouts, environment variables (`HARTII_RX_BIN`, `HARTII_KAWPOW_BIN`, `HARTII_MINER_CLI`), or `PATH`. You may also point the hub at external user-installed binaries (XMRig, T-Rex, lolMiner, kawpowminer); the hub never downloads or bundles binaries, validates that the path exists, probes `--version`, polls structured localhost `/status` JSON when available, and labels external miners `"external, user-installed"`. Guards: pause on battery, GPU/CPU temperature cutoffs with a cool-down, crash restart with backoff (gives up after repeated crashes), below-normal priority.
@@ -79,9 +79,9 @@ Our own zero-dependency pure-Rust engines (`hartii-rx` v1.2+ for CPU RandomX, `h
 
 `hartii-hub run <quai|monero> [--seconds N] [--yes]` headless start with events printed; `status [--json]`; `doctor`; `config [path|show]`; `--snapshot <screen|all> [--scenario mining|building|idle] [--width N --height N] [--out FILE]`.
 
-## B3JS bridge (0.7.0)
+## B3JS bridge (0.8.0)
 
-Press `b` on the Quai screen inside the TUI (or run headless `hartii-hub bridge`) to serve your live Quai mining stats (including dual-rig GPU telemetry without double-counting, never addresses or earnings) to the BOLTEVM B3JS engine's QuaiAxe panel using its published Mining Middleware Protocol: `ws://127.0.0.1:8001/ws` and `http://127.0.0.1:8081/api/hardware`. Supports `QAXE_MW_WS_PORT`, `QAXE_MW_HTTP_PORT`, `QAXE_MW_POLL_MS` and Settings (`bridge.*`). Localhost only unless you pass `--host`. Details: [docs/b3js-bridge.md](docs/b3js-bridge.md).
+Press `b` on the Quai screen inside the TUI (or run headless `hartii-hub bridge`) to serve your live Quai mining stats (including dual-rig GPU telemetry without double-counting, never addresses or earnings; synthetic dry-run shares are never reported as live mining) to the BOLTEVM B3JS engine's QuaiAxe panel using its published Mining Middleware Protocol: `ws://127.0.0.1:8001/ws` and `http://127.0.0.1:8081/api/hardware`. Supports `QAXE_MW_WS_PORT`, `QAXE_MW_HTTP_PORT`, `QAXE_MW_POLL_MS` and Settings (`bridge.*`). Localhost only unless you pass `--host`, with `Host` anti-DNS-rebinding, `Origin` checks, and RFC 6455 frame bounds. Details: [docs/b3js-bridge.md](docs/b3js-bridge.md).
 
 ## Tests
 

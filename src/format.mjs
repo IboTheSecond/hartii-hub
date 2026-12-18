@@ -38,6 +38,25 @@ export const trunc = (s, n) => { s = String(s); return s.length <= n ? s : n <= 
 export const padR = (s, n) => trunc(s, n).padEnd(n);
 export const padL = (s, n) => trunc(s, n).padStart(n);
 import { homedir } from 'node:os';
+// Strip OSC (\x1b]...\x07 or ST, including truncated OSC), DCS/SOS/PM/APC, CSI, single-char ESC, and C0/DEL/C1 control characters.
+const ANSI_ESCAPE_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\|$)|\x9d[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c|$)|\x1b[PX^_][^\x1b]*(?:\x1b\\|$)|[\x90\x98\x9e\x9f][^\x9c]*(?:\x9c|$)|\x1b\[[0-?]*[ -/]*[@-~]?|\x9b[0-?]*[ -/]*[@-~]?|\x1b[ -/]*[@-~]|\x1b/g;
+const CTRL_LINE_RE = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+const CTRL_KEEP_NL_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g;
+
+/** Strip ANSI/OSC/CSI/DCS escape sequences while preserving newlines/tabs for multi-line parsers. */
+export function stripAnsiAll(s) {
+  const str = String(s ?? '');
+  if (!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(str)) return str;
+  return str.replace(ANSI_ESCAPE_RE, '').replace(CTRL_KEEP_NL_RE, '');
+}
+
+/** Sanitize untrusted miner/pool strings for single-line terminal rendering and logs (zero control bytes). */
+export function sanitizeTerminalText(s) {
+  const str = String(s ?? '');
+  if (!/[\x00-\x1f\x7f-\x9f]/.test(str)) return str;
+  return str.replace(ANSI_ESCAPE_RE, '').replace(/[\t\r\n]+/g, ' ').replace(CTRL_LINE_RE, '');
+}
+
 /** Show a path with ~ instead of the home directory (UI and snapshots never print the user's name). */
 export const tilde = (p) => { p = String(p || ''); const h = homedir(); return h && p.toLowerCase().startsWith(h.toLowerCase()) ? '~' + p.slice(h.length).replace(/\\/g, '/') : p; };
 export const clockStr = (t) => new Date(t).toISOString().slice(11, 19);

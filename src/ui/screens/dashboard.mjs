@@ -13,10 +13,11 @@ function quaiCard(ctx, x, y, w, h) {
   let cx = s.text(r.x, row, badge, bs);
   cx = s.text(cx + 2, row, `${q.mode}`, S.ink);
   if (q.dryRun || v.cfg.quai.dryRun) cx = s.text(cx + 2, row, 'DRY RUN', S.warnB);
+  if (d && !d.fresh && (q.running || q.external)) cx = s.text(cx + 2, row, `STALE (${fmtDur(d.ageSec)})`, S.warnB);
   if (q.running || q.external) { const up = `up ${fmtDur(d?.uptimeSec ?? 0)}`; s.text(r.x + r.w - up.length, row, up, S.muted); }
   row++;
   if (d && (q.running || q.external)) {
-    hrLine(ctx, r.x, row++, r.w, d.hashrate.total, v.hist.quai);
+    hrLine(ctx, r.x, row++, r.w, d.hashrate.total, v.hist.quai, d.fresh ? S.upB : S.warn);
     clearRow(s, r.x, row, r.w);
     const rej = d.shares.accepted + d.shares.rejected ? (d.shares.rejected / (d.shares.accepted + d.shares.rejected)) * 100 : 0;
     let x2 = s.text(r.x, row, 'shares ', S.muted); x2 = s.text(x2, row, nf(d.shares.accepted), S.upB); x2 = s.text(x2, row, ' ok  ', S.muted);
@@ -52,10 +53,10 @@ function moneroCard(ctx, x, y, w, h) {
   const [badge, bs] = stateBadge(m.state, ctx);
   let row = r.y; clearRow(s, r.x, row, r.w);
   let cx = s.text(r.x, row, badge, bs);
-  if (m.running) { cx = s.text(cx + 2, row, `${m.mode} mode, ${m.threads} threads`, S.ink); const up = `up ${fmtDur(m.uptimeSec)}`; s.text(r.x + r.w - up.length, row, up, S.muted); }
+  if (m.running) { cx = s.text(cx + 2, row, `${m.mode} mode, ${m.threads} threads`, S.ink); if (m.stale) cx = s.text(cx + 2, row, `STALE (${fmtDur(m.statsAgeSec)})`, S.warnB); const up = `up ${fmtDur(m.uptimeSec)}`; s.text(r.x + r.w - up.length, row, up, S.muted); }
   row++;
   if (m.running) {
-    hrLine(ctx, r.x, row++, r.w, m.hashrate, v.hist.monero, S.upB);
+    hrLine(ctx, r.x, row++, r.w, m.hashrate, v.hist.monero, m.stale ? S.warn : S.upB);
     clearRow(s, r.x, row, r.w);
     let x2 = s.text(r.x, row, 'shares ', S.muted); x2 = s.text(x2, row, nf(m.accepted), S.upB); x2 = s.text(x2, row, ' ok  ', S.muted); x2 = s.text(x2, row, nf(m.rejected), m.rejected ? S.warnB : S.ink); x2 = s.text(x2, row, ` rej   height ${m.height ?? '-'}`, S.muted); row++;
     clearRow(s, r.x, row, r.w);
@@ -110,13 +111,16 @@ function earningsCard(ctx, x, y, w, h) {
   let row = r.y;
   const line = (label, ls, text, ts = S.ink) => { clearRow(s, r.x, row, r.w); s.text(r.x, row, label, ls); s.text(r.x + 8, row, trunc(text, r.w - 8), ts); row++; };
   const e = q?.earnings;
-  if (v.quai.running && q && e?.quaiPerDay != null && q.hashrate.total > 0) {
+  if (v.quai.running && q && !q.fresh) {
+    line('QUAI', S.quai, `STALE: status is ${fmtDur(q.ageSec)} old — earnings paused until fresh`, S.warn);
+  } else if (v.quai.running && q && q.fresh && e?.quaiPerDay != null && q.hashrate.total > 0) {
     line('QUAI', S.quai, `~${e.quaiPerDay.toFixed(3)} QUAI/day${e.eurPerDay != null && e.quaiEur ? `  (~${e.eurPerDay.toFixed(2)} EUR at ${e.quaiEur} EUR/QUAI)` : '  (no price yet)'}`, S.upB);
     line('', S.muted, `measured hashrate x live targets, ${e.rejectPct?.toFixed(2) ?? '-'}% rejected. Lumpy lottery.`, S.muted);
   } else line('QUAI', S.quai, v.quai.running ? 'no hashrate yet, so no estimate' : 'n/a: start the Quai miner (or run profit on the Quai tab)', S.muted);
   if (v.cfg.quai.dryRun && v.quai.running) line('', S.muted, 'dry run is ON: nothing is submitted, so nothing is earned (Quai tab, d).', S.warn);
   else row++;
-  if (m.running && m.secPerShare) line('XMR', S.xmr, `engine reports no earnings. Expect 1 share per ${m.secPerShare.toFixed(0)} s at diff ${m.diff}.`, S.ink);
+  if (m.running && m.stale) line('XMR', S.xmr, `STALE: no stats for ${fmtDur(m.statsAgeSec)} — share estimate paused.`, S.warn);
+  else if (m.running && m.secPerShare) line('XMR', S.xmr, `engine reports no earnings. Expect 1 share per ${m.secPerShare.toFixed(0)} s at diff ${m.diff}.`, S.ink);
   else line('XMR', S.xmr, m.running ? 'no stats yet (the engine prints every 15 s)' : 'n/a: start the Monero miner', S.muted);
   line('', S.muted, 'pools pay above a minimum threshold; proof of work, not fixed income.', S.muted);
 }

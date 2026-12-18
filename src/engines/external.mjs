@@ -2,7 +2,7 @@
 // checksums a binary: you point the config at an executable, the hub checks it exists, shows its version and labels it "external, user-installed".
 import { existsSync, statSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { Engine, findNativeBin } from './engine.mjs';
+import { Engine, findNativeBin, pickCrashError } from './engine.mjs';
 import { spawnTracked, stopTracked, lineSplitter, runCollect } from '../proc.mjs';
 import { parseXmrigLine, parseXmrigSummary, parseGpuMinerLine, parseHartiiKawpowStatus } from '../rig/parsers.mjs';
 import { validateMoneroAddress, validatePool, validateQuaiAddress } from '../config.mjs';
@@ -13,10 +13,12 @@ export function launchSpec(path) { return /\.(mjs|cjs|js)$/i.test(path) ? { cmd:
 
 export async function probeExecutable(path) {
   if (!path) return { ok: false, reason: 'no executable path set' };
+  if (process.platform === 'win32' && /\.(bat|cmd)$/i.test(path)) return { ok: false, reason: 'point at the miner .exe directly, not a .bat/.cmd script (put script flags into args)' };
   if (!existsSync(path)) return { ok: false, reason: `${path} does not exist` };
   if (!statSync(path).isFile()) return { ok: false, reason: `${path} is not a file` };
   const { cmd, prefix } = launchSpec(path);
   const r = await runCollect(cmd, [...prefix, '--version'], { timeoutMs: 5000 });
+  if (r.code === -1) return { ok: false, reason: `cannot execute ${path}: ${r.stderr.trim() || 'spawn failed'}` };
   const text = `${r.stdout}\n${r.stderr}`;
   return { ok: true, version: text.match(/(\d+\.\d+\.\d+)/)?.[1] ?? null, banner: text.split(/\r?\n/).find((l) => l.trim())?.trim().slice(0, 80) ?? '' };
 }
@@ -24,7 +26,7 @@ export async function probeExecutable(path) {
 export class ExternalMiner extends Engine {
   constructor(id, role, deps) {
     super(id, deps);
-    Object.assign(this, { role, hashrate: 0, accepted: 0, rejected: 0, tempC: null, powerW: null, lastShareAt: null, version: null, pool: null, cmd: '', loggedLine: '' });
+    Object.assign(this, { role, hashrate: 0, accepted: 0, rejected: 0, tempC: null, powerW: null, lastShareAt: null, lastStatsAt: null, version: null, pool: null, cmd: '', loggedLine: '', getQuaiView: deps?.getQuaiView || null });
   }
   label() { return 'external, user-installed'; }
   spec() { throw new Error('subclass'); }
@@ -42,24 +44,32 @@ export class ExternalMiner extends Engine {
     if (this.proc) return { ok: false, reason: 'already running' };
     const s = await this.validateSpec();
     if (!s.ok) return { ok: false, reason: s.reason };
-    Object.assign(this, { hashrate: 0, accepted: 0, rejected: 0, tempC: null, powerW: null, lastError: null, stopping: false, pool: s.pool ?? null });
+    Object.assign(this, { hashrate: 0, accepted: 0, rejected: 0, tempC: null, powerW: null, lastStatsAt: null, lastError: null, stopping: false, unexpectedExit: false, pool: s.pool ?? null });
     const { cmd, prefix } = launchSpec(s.path);
     this.cmd = maskInText(`${s.path} ${s.args.join(' ')}`, this.secrets());
     let child;
-    try { child = spawnTracked(cmd, [...prefix, ...s.args], { lowPriority: true }); } catch (e) { return { ok: false, reason: `could not start: ${e.message}` }; }
-    this.proc = child; this.startedAt = this.now(); this.setState('starting');
+    try { child = spawnTracked(cmd, [...prefix, ...s.args], { lowPriority: this.role === 'cpu' && Boolean(this.getConfig().rig?.lowPriority) }); } catch (e) { return { ok: false, reason: `could not start: ${e.message}` }; }
+    this.proc = child; this.startedAt = this.now(); this.spawnedWallMs = Date.now(); this.setState('starting');
     this.event(`${this.id} started (${this.label()}${this.version ? `, v${this.version}` : ''})`);
-    let last = '';
+    let last = ''; const stderrRing = [];
     const onLine = (l) => { last = l; this.log(l); const e = this.parseLine(l); if (e) this.#apply(e); };
-    const so = lineSplitter(onLine), se = lineSplitter((l) => { last = l; this.log(l, 'warn'); });
+    const so = lineSplitter(onLine), se = lineSplitter((l) => { last = l; stderrRing.push(l); if (stderrRing.length > 25) stderrRing.shift(); this.log(l, 'warn'); });
     child.stdout.setEncoding('utf8').on('data', so); child.stderr.setEncoding('utf8').on('data', se);
-    child.once('error', (e) => { this.lastError = `could not start: ${e.message}`; this.proc = null; this.setState('error'); });
+    child.once('error', (e) => { this.lastError = `could not start: ${e.message}`; this.proc = null; this.unexpectedExit = true; this.setState('error'); });
     child.once('exit', (code, sig) => {
       so.flush(); se.flush();
       if (this.proc !== child) return;
       this.proc = null; this.hashrate = 0;
-      if (this.stopping || code === 0) { this.setState('stopped'); return; }
-      this.lastError = maskInText(last, this.secrets()) || `exit code ${code}${sig ? ` (${sig})` : ''}`;
+      if (this.stopping) { this.setState('stopped'); return; }
+      this.unexpectedExit = true;
+      const picked = pickCrashError(stderrRing, last);
+      if (code === 0) {
+        this.lastError = maskInText(picked, this.secrets()) || 'exited unexpectedly with code 0';
+        this.setState('stopped');
+        this.event(`${this.id} exited with code 0: ${this.lastError}`, 'warn');
+        return;
+      }
+      this.lastError = maskInText(picked, this.secrets()) || `exit code ${code}${sig ? ` (${sig})` : ''}`;
       this.setState('error'); this.event(`${this.id} exited with code ${code}: ${this.lastError}`, 'error');
     });
     return { ok: true };
@@ -70,14 +80,14 @@ export class ExternalMiner extends Engine {
       else { this.rejected = e.rejected ?? this.rejected + 1; }
     }
     if (e.type === 'gpu' || e.type === 'hashrate') { if (e.tempC != null) this.tempC = e.tempC; if (e.powerW != null) this.powerW = e.powerW; }
-    if (e.type === 'hashrate' && e.hs > 0) { this.hashrate = e.hs; this.setState('running'); }
-    if (e.type === 'speed' && e.hashrate > 0) { this.hashrate = e.hashrate; this.setState('running'); }
+    if (e.type === 'hashrate' && Number.isFinite(e.hs) && e.hs >= 0) { this.hashrate = e.hs; this.lastStatsAt = this.now(); if (e.hs > 0) this.setState('running'); }
+    if (e.type === 'speed' && Number.isFinite(e.hashrate) && e.hashrate >= 0) { this.hashrate = e.hashrate; this.lastStatsAt = this.now(); if (e.hashrate > 0) this.setState('running'); }
     if (e.type === 'dataset-ready') this.setState('running');
     this.onEvent(e);
   }
   async stop() {
     if (!this.proc) return { ok: false, reason: 'not running' };
-    this.stopping = true; this.setState('stopping');
+    this.stopping = true; this.unexpectedExit = false; this.hashrate = 0; this.setState('stopping');
     await stopTracked(this.proc);
     if (this.proc) { this.proc = null; this.setState('stopped'); }
     return { ok: true };
@@ -85,8 +95,10 @@ export class ExternalMiner extends Engine {
   async poll() {}
   view() {
     const run = this.proc != null;
+    const statsAgeSec = run && this.lastStatsAt != null ? Math.max(0, (this.now() - this.lastStatsAt) / 1000) : null;
+    const stale = Boolean(run && statsAgeSec != null && statsAgeSec >= 45);
     return { id: this.id, role: this.role, state: this.state, pid: this.proc?.pid ?? null, running: run, external: true, label: this.label(), version: this.version, hashrate: this.hashrate, accepted: this.accepted, rejected: this.rejected,
-      tempC: this.tempC, powerW: this.powerW, lastShareAt: this.lastShareAt, pool: this.pool, lastError: this.lastError, startedAt: this.startedAt, cmdline: this.cmd, uptimeSec: run && this.startedAt ? (this.now() - this.startedAt) / 1000 : 0 };
+      tempC: this.tempC, powerW: this.powerW, lastShareAt: this.lastShareAt, statsAgeSec, stale, pool: this.pool, lastError: this.lastError, startedAt: this.startedAt, cmdline: this.cmd, uptimeSec: run && this.startedAt ? (this.now() - this.startedAt) / 1000 : 0 };
   }
 }
 
@@ -111,7 +123,10 @@ export class XmrigEngine extends ExternalMiner {
       const s = parseXmrigSummary(await r.json());
       if (!s) return;
       this.version = s.version; this.pool = s.pool ?? this.pool; this.accepted = s.accepted; this.rejected = s.rejected;
-      const hr = s.hashrate10s ?? s.hashrate60s ?? 0; this.hashrate = hr; if (hr > 0) this.setState('running');
+      const hr = s.hashrate10s ?? s.hashrate60s ?? 0;
+      this.hashrate = Number.isFinite(hr) && hr >= 0 ? hr : 0;
+      this.lastStatsAt = this.now();
+      if (this.hashrate > 0) this.setState('running');
     } catch { /* API not up yet */ }
   }
 }
@@ -136,6 +151,11 @@ export class GpuMinerEngine extends ExternalMiner {
   spec() {
     const c = this.getConfig(), q = c.quai;
     const path = this.resolvedPath();
+    if (!this.candidate) {
+      if (q.mode === 'pool') return { ok: false, reason: 'Quai pool mode disables the KawPoW lane; use solo mode for GPU KawPoW' };
+      const qv = this.getQuaiView?.();
+      if (qv?.data?.fresh && qv.data.ports && qv.data.ports.kawpow === null) return { ok: false, reason: 'the Quai front has no active KawPoW lane' };
+    }
     const payee = q.mode === 'pool' ? q.poolAddress : q.address;
     const v = validateQuaiAddress(payee); if (!v.ok) return { ok: false, reason: v.reason };
     const port = q.kawpowPort || 3335;
@@ -166,7 +186,11 @@ export class GpuMinerEngine extends ExternalMiner {
       if (s.accepted > this.accepted) this.lastShareAt = this.now();
       this.accepted = s.accepted;
       this.rejected = s.rejected;
-      if (s.hashrate > 0) { this.hashrate = s.hashrate; this.setState('running'); }
+      if (Number.isFinite(s.hashrate) && s.hashrate >= 0) {
+        this.hashrate = s.hashrate;
+        this.lastStatsAt = this.now();
+        if (s.hashrate > 0) this.setState('running');
+      }
     } catch { /* HTTP API not up yet */ }
   }
 }
