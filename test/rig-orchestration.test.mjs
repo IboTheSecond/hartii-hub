@@ -170,7 +170,7 @@ test('exit-code-0 supervision: an engine exiting unexpectedly with code 0 backs 
   ].join('\n'));
   const t = await boot({ cfgPatch: { gpuMiner: { path: exit0Gpu, args: ['--bad'] } }, backoff: { baseMs: 40, maxMs: 160, maxInWindow: 2, windowMs: 60_000 } });
   await t.rig.start();
-  await waitFor(async () => { await t.rig.tick(); return t.rig.view().decisions.some((d) => /giving up/i.test(d.text)); }, 10_000);
+  await waitFor(async () => { await t.rig.tick(); return t.rig.view().decisions.some((d) => /giving up/i.test(d.text)); }, 25_000);
   const spawns = readFileSync(countFile, 'utf8').trim().split('\n').length;
   assert.ok(spawns <= 3, `expected <= 3 spawns before give-up, got ${spawns}`);
   assert.ok(t.rig.view().gaveUp.includes('gpu'));

@@ -9,7 +9,7 @@ export function resolveCpuEngine(cfg) {
   return 'hartii-randomx';
 }
 
-export function planRig(hw, cfg, { gpuUsdPerDay = null, cpuKhs = null, gpuWatts = null, usdPerKwh } = {}) {
+export function planRig(hw, cfg, { gpuUsdPerDay = null, cpuKhs = null, gpuWatts = null, usdPerKwh, hashgatePass = false } = {}) {
   const r = cfg.rig, notes = [];
   const est = r.estimate || {};
   const effGpuUsd = gpuUsdPerDay ?? (Number.isFinite(est.gpuUsdPerDay) ? est.gpuUsdPerDay : null);
@@ -45,7 +45,7 @@ export function planRig(hw, cfg, { gpuUsdPerDay = null, cpuKhs = null, gpuWatts 
   return {
     cpu: { engine: cpuEngine, engineLabel: cpuEngineLabel, threads, safeThreads: safe, ramNeededMB: randomxRamNeededMB(threads), priority: 'below-normal', mode: 'full' },
     gpu: { name: gpu?.name ?? null, vramMB: gpu?.vramMB ?? null, powerLimitW, powerLimitPct: r.gpuPowerLimitPct, tempTargetC: 70, cutoffC: r.gpuMaxC,
-      front: { engine: 'hartii-miner', lane: 'KawPoW', port: cfg.quai.kawpowPort || 3335, mode: cfg.quai.mode }, miner: r.gpuMiner.path || null, engineLabel: gpuEngineLabel },
+      front: { engine: 'hartii-miner', lane: 'KawPoW', port: cfg.quai.kawpowPort || 3335, mode: cfg.quai.mode, hashgatePass: Boolean(hashgatePass || cfg.quai?.hashgatePass), hashgatePort: cfg.quai?.hashgatePort || 8402 }, miner: r.gpuMiner.path || null, engineLabel: gpuEngineLabel },
     quaiDryRun: cfg.quai.dryRun, economics, notes,
   };
 }

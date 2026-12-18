@@ -103,6 +103,12 @@ function systemCard(ctx, x, y, w, h) {
   if (row >= r.y + r.h) return;
   clearRow(s, r.x, row, r.w);
   kv(s, r.x, row, 'guard', v.cfg.ui.guard ? 'on' : 'off', v.cfg.ui.guard ? S.up : S.warn, 6);
+  const hg = v.hashgate;
+  const hgText = hg?.online ? `${hg.pairedOrigins?.length ?? 0} orig, ${nf(hg.totalSolved)} solves` : hg?.authRequired ? 'auth req' : 'off';
+  if (r.w >= 26) {
+    s.text(r.x + 12, row, 'hg ', S.muted);
+    s.text(r.x + 15, row, trunc(hgText, r.w - 15), hg?.online ? S.up : hg?.authRequired ? S.warn : S.faint);
+  }
 }
 
 function earningsCard(ctx, x, y, w, h) {

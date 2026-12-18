@@ -16,7 +16,7 @@ export function defaultConfig({ cores = cpus().length, env = process.env } = {})
     version: 1,
     // '' = auto: HARTII_MINER_CLI / HARTII_RANDOMX_CLI, then the sibling checkouts next to this one.
     paths: { node: '', quaiCli: env.HARTII_MINER_CLI || '', randomxCli: env.HARTII_RX_BIN || env.HARTII_RANDOMX_CLI || '' },
-    quai: { mode: 'solo', address: '', poolAddress: '', dryRun: true, cpuThreads: 0, host: '127.0.0.1', allow: [], home: '', statusPort: 3380, hathor: false, scrypt: true, kawpow: true },
+    quai: { mode: 'solo', address: '', poolAddress: '', dryRun: true, cpuThreads: 0, host: '127.0.0.1', allow: [], home: '', statusPort: 3380, hathor: false, scrypt: true, kawpow: true, hashgatePass: false, hashgatePort: 8402 },
     bridge: { enabled: false, host: '127.0.0.1', wsPort: 8001, httpPort: 8081 },
     monero: { wallet: '', pool: 'pool.supportxmr.com:3333', threads: defaultThreads(cores), mode: 'full', minutes: 0, diff: '', tls: false },
     ui: { color: 'auto', ascii: false, motion: true, guard: true },
@@ -72,6 +72,8 @@ export const FIELDS = [
   { path: 'quai.host', group: 'Quai', label: 'Bind address', type: 'text', help: '127.0.0.1 = this computer only. 0.0.0.0 exposes the pool to your network: set an allow list.' },
   { path: 'quai.allow', group: 'Quai', label: 'Allow (CIDR list)', type: 'list', help: 'Comma separated, for example 192.168.1.0/24.' },
   { path: 'quai.statusPort', group: 'Quai', label: 'Status port (pool mode)', type: 'int', validate: validateInt(1, 65535), help: 'Read-only status page of the engine, 127.0.0.1 only.' },
+  { path: 'quai.hashgatePass', group: 'Quai', label: 'HashGate Hardware Pass', type: 'bool', help: 'Start hartii-miner with --hashgate-pass on 127.0.0.1:8402 (opt-in, pairing required).' },
+  { path: 'quai.hashgatePort', group: 'Quai', label: 'HashGate Pass port', type: 'int', validate: validateInt(1, 65535), help: 'Loopback port for --hashgate-pass (default 8402).' },
   { path: 'monero.wallet', group: 'Monero', label: 'Wallet address', type: 'text', validate: validateMoneroAddress, help: 'Your own Monero address. The hub never invents one. Shown masked everywhere.' },
   { path: 'monero.pool', group: 'Monero', label: 'Pool (host:port)', type: 'text', validate: validatePool, help: 'Stratum pool. Plain TCP unless TLS is on.' },
   { path: 'monero.threads', group: 'Monero', label: 'Threads', type: 'int', validate: validateInt(1, 256), help: 'Default = cores minus 2 so the machine stays usable.' },

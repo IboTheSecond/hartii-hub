@@ -1,4 +1,4 @@
-# B3JS bridge (hartii-hub 0.8.0)
+# B3JS bridge (hartii-hub 0.9.0)
 
 Shows your live Hartii mining in the **BOLTEVM B3JS engine** (its QuaiAxe panel and Furnace World), or in anything
 else that speaks B3JS's published *Mining Middleware Protocol*.

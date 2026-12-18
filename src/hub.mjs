@@ -16,14 +16,15 @@ import { sha256dProbe, loadBench, addBench } from './bench.mjs';
 import { tilde, sanitizeTerminalText } from './format.mjs';
 import { hubHome, saveConfig, FIELDS, checkField, setPath, getPath } from './config.mjs';
 import { startB3Bridge, DEFAULTS as BRIDGE_DEFAULTS, isLoopbackHost } from './bridge/b3js.mjs';
+import { fetchHashGateStatus, DEFAULT_HASHGATE_PORT } from './hashgate.mjs';
 
 const MAX_LOGS = 2000, MAX_EVENTS = 200, HIST = 240;
 const push = (a, v, n) => { a.push(v); if (a.length > n) a.splice(0, a.length - n); };
 
 export class Hub extends EventEmitter {
-  constructor({ config, configFile, now = () => Date.now(), env = process.env } = {}) {
+  constructor({ config, configFile, now = () => Date.now(), env = process.env, fetchHashGate = fetchHashGateStatus } = {}) {
     super();
-    Object.assign(this, { config, configFile, now, env, logs: [], events: [], hist: { cpu: [], mem: [], quai: [], monero: [], gpu: [] }, hw: null, rig: null, bridge: null, bridgeError: null, sys: { cpuPct: 0, memFree: 0, memTotal: 0, memUsedPct: 0, tempC: null, cores: 0 }, laptop: 'unknown', tools: {}, benchRunning: null, timer: null, closing: false });
+    Object.assign(this, { config, configFile, now, env, fetchHashGate, logs: [], events: [], hist: { cpu: [], mem: [], quai: [], monero: [], gpu: [] }, hw: null, rig: null, bridge: null, bridgeError: null, hashgate: null, lastHashGatePoll: 0, hashgatePolling: false, sys: { cpuPct: 0, memFree: 0, memTotal: 0, memUsedPct: 0, tempC: null, cores: 0 }, laptop: 'unknown', tools: {}, benchRunning: null, timer: null, closing: false });
     this.sampler = new SysSampler();
     this.benchFile = join(hubHome(env), 'bench.json');
     this.benchHistory = loadBench(this.benchFile);
@@ -91,7 +92,29 @@ export class Hub extends EventEmitter {
     const rv = this.rig?.running ? this.rig.view().roles : null;
     push(this.hist.monero, rv ? (rv.cpu.stale ? 0 : rv.cpu.hashrate || 0) : (m.running && !m.stale ? m.hashrate : 0), HIST);
     push(this.hist.gpu, rv?.gpu && !rv.gpu.stale ? (rv.gpu.hashrate || 0) : 0, HIST);
+    if (!this.closing && !this.hashgatePolling && this.now() - this.lastHashGatePoll >= 3000) {
+      this.pollHashGate().catch(() => {});
+    }
     this.emit('change');
+  }
+
+  async pollHashGate() {
+    if (this.closing || this.hashgatePolling) return this.hashgate;
+    this.hashgatePolling = true;
+    this.lastHashGatePoll = this.now();
+    try {
+      const q = this.effectiveConfig().quai || {};
+      this.hashgate = await this.fetchHashGate({
+        port: q.hashgatePort || DEFAULT_HASHGATE_PORT,
+        minerHome: q.home || this.env.HARTII_MINER_HOME || '',
+        env: this.env,
+        timeoutMs: 350,
+      });
+      if (!this.closing) this.emit('change');
+    } catch { /* ignore */ } finally {
+      this.hashgatePolling = false;
+    }
+    return this.hashgate;
   }
 
   /** One hardware query (PowerShell CIM on Windows): feeds the laptop guard and the RIG screen. */
@@ -202,6 +225,7 @@ export class Hub extends EventEmitter {
     return { now: this.now(), demo: false, cfg: this.config, quai: q, monero: m, sys: this.sys, laptop: this.laptop, cpuModel: cpuModel(), hist: this.hist, events: this.events, logs: this.logs, tools: { ...this.tools },
       bench: { running: this.benchRunning, history: this.benchHistory }, running: this.runningSummary(), rig: this.#rigView(),
       bridge: { running: !!this.bridge, dryRun: Boolean(q.dryRun), host: b.host || BRIDGE_DEFAULTS.host, wsPort: this.bridge?.ports?.ws ?? b.wsPort ?? BRIDGE_DEFAULTS.wsPort, httpPort: this.bridge?.ports?.http ?? b.httpPort ?? BRIDGE_DEFAULTS.httpPort, clients: this.bridge?.clients() ?? 0, error: this.bridgeError },
+      hashgate: this.hashgate,
       paths: { quai: this.#path(this.engines.quai), monero: this.#path(this.engines.monero) } };
   }
   async close() {

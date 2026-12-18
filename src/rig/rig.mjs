@@ -22,7 +22,7 @@ export class Rig extends EventEmitter {
     if (hub) hub.rig = this;
     this.cfg = hub.config;
     this.backoff = backoff || this.cfg.rig.restart;
-    this.hw = null; this.elig = null; this.plan = null; this.running = false; this.applyingPlan = false; this.decisions = []; this.candidates = []; this.cache = {};
+    this.hw = null; this.elig = null; this.plan = null; this.running = false; this.applyingPlan = false; this.hashgatePassOverride = false; this.decisions = []; this.candidates = []; this.cache = {};
     this.deps = { getConfig: () => this.effectiveConfig(this.cfg), getQuaiView: () => this.hub.engines.quai.view(), now: () => Date.now() };
     this.xmrig = new XmrigEngine(this.deps); this.gpuMiner = new GpuMinerEngine(this.deps);
     this.rec = Object.fromEntries(ROLES.map((r) => [r, { desired: false, paused: null, coolSince: null, failures: [], nextTryAt: 0, gaveUp: false, handledStart: null }]));
@@ -34,7 +34,7 @@ export class Rig extends EventEmitter {
     if (!this.running && !this.applyingPlan) return base;
     return {
       ...base,
-      quai: { ...base.quai, cpuThreads: 0, kawpow: true },
+      quai: { ...base.quai, cpuThreads: 0, kawpow: true, ...(this.hashgatePassOverride ? { hashgatePass: true } : {}) },
       monero: { ...base.monero, threads: this.plan?.cpu?.threads ?? base.monero.threads, minutes: 0 },
       rig: { ...base.rig, lowPriority: base.rig.lowPriority ?? true },
     };
@@ -58,19 +58,21 @@ export class Rig extends EventEmitter {
   cpuEngine() { return resolveCpuEngine(this.cfg) === 'xmrig' ? this.xmrig : this.hub.engines.monero; }
   engineOf(role) { return role === 'front' ? this.hub.engines.quai : role === 'cpu' ? this.cpuEngine() : this.gpuMiner; }
 
-  async start({ force = false } = {}) {
+  async start({ force = false, hashgatePass = false } = {}) {
     if (this.running) return { ok: false, reason: 'the rig is already running' };
-    if (!this.hw) await this.init(); else this.refresh();
-    if (!this.elig.eligible && !force) return { ok: false, reason: `this machine is not dual-rig eligible: ${this.elig.reasons.join(' ')} (use --force to try anyway)` };
-    if (!this.elig.canStartNow && !force) return { ok: false, reason: `not starting: ${this.elig.warnings.join(' ')}` };
-    if (this.cfg.quai.mode === 'pool' && !force) return { ok: false, reason: 'Quai pool mode disables hartii-miner\'s KawPoW lane: switch quai.mode to solo before starting the dual rig (or use --force)' };
+    this.hashgatePassOverride = Boolean(hashgatePass);
+    if (!this.hw) await this.init(); else this.refresh({ ...(this.#liveEconomicsExtra() || {}), hashgatePass: this.hashgatePassOverride });
+    if (this.plan?.gpu?.front) this.plan.gpu.front.hashgatePass = Boolean(this.hashgatePassOverride || this.cfg.quai?.hashgatePass);
+    if (!this.elig.eligible && !force) { this.hashgatePassOverride = false; return { ok: false, reason: `this machine is not dual-rig eligible: ${this.elig.reasons.join(' ')} (use --force to try anyway)` }; }
+    if (!this.elig.canStartNow && !force) { this.hashgatePassOverride = false; return { ok: false, reason: `not starting: ${this.elig.warnings.join(' ')}` }; }
+    if (this.cfg.quai.mode === 'pool' && !force) { this.hashgatePassOverride = false; return { ok: false, reason: 'Quai pool mode disables hartii-miner\'s KawPoW lane: switch quai.mode to solo before starting the dual rig (or use --force)' }; }
     // apply the plan via effectiveConfig overlay only (never mutates user config or leaks into config.json)
     this.applyingPlan = true;
     try {
       for (const [role, label] of [['front', 'Quai front'], ['cpu', 'CPU engine']]) {
         const e = this.engineOf(role);
         const v = role === 'cpu' && e === this.xmrig ? await e.validateSpec() : e.validate();
-        if (!v.ok) return { ok: false, reason: `${label}: ${v.reason}` };
+        if (!v.ok) { this.hashgatePassOverride = false; return { ok: false, reason: `${label}: ${v.reason}` }; }
       }
       this.running = true;
     } finally {
@@ -78,7 +80,8 @@ export class Rig extends EventEmitter {
     }
     for (const r of ROLES) Object.assign(this.rec[r], { paused: null, coolSince: null, failures: [], nextTryAt: 0, gaveUp: false, handledStart: null });
     this.rec.front.desired = true; this.rec.cpu.desired = true; this.rec.gpu.desired = !!(this.cfg.rig.gpuMiner.path || this.gpuMiner.resolvedPath());
-    this.note('plan', `rig start: ${this.plan.cpu.threads} CPU threads (${this.plan.cpu.engine}), GPU ${this.plan.gpu.name ?? 'n/a'} via hartii-miner KawPoW :${this.plan.gpu.front.port}${this.cfg.quai.dryRun ? ', QUAI DRY RUN (GPU shares are not submitted)' : ''}`);
+    const hgNote = this.plan.gpu.front.hashgatePass ? `, HashGate Pass 127.0.0.1:${this.plan.gpu.front.hashgatePort}` : '';
+    this.note('plan', `rig start: ${this.plan.cpu.threads} CPU threads (${this.plan.cpu.engine}), GPU ${this.plan.gpu.name ?? 'n/a'} via hartii-miner KawPoW :${this.plan.gpu.front.port}${hgNote}${this.cfg.quai.dryRun ? ', QUAI DRY RUN (GPU shares are not submitted)' : ''}`);
     if (!this.rec.gpu.desired) this.note('plan', `no GPU miner configured: connect yours to stratum+tcp://127.0.0.1:${this.plan.gpu.front.port} (user <quai address>.gpu1)`);
     await this.reconcile();
     return { ok: true };
@@ -212,6 +215,7 @@ export class Rig extends EventEmitter {
 
   async stop() {
     this.running = false;
+    this.hashgatePassOverride = false;
     for (const r of ROLES) this.rec[r].desired = false;
     await Promise.allSettled(ROLES.map((r) => this.#stopRole(r)));
     this.unregisterExit?.(); this.unregisterExit = null;

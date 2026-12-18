@@ -13,6 +13,13 @@ import { findCli, findNativeBin } from './engines/engine.mjs';
 import { discoverKawpowBin, probeExecutable } from './engines/external.mjs';
 import { realDetect, evaluateEligibility } from './rig/detect.mjs';
 import { planRig } from './rig/plan.mjs';
+import {
+  fetchHashGateStatus,
+  renderHashGateCli,
+  startHashGateDashboardServer,
+  DEFAULT_HASHGATE_PORT,
+  DEFAULT_HASHGATE_DASHBOARD_PORT,
+} from './hashgate.mjs';
 
 export const VERSION = JSON.parse(readFileSync(join(HUB_ROOT, 'package.json'), 'utf8')).version;
 const SCREEN_ALIAS = { rig: 'rig', dash: 'dash', dashboard: 'dash', quai: 'quai', xmr: 'xmr', monero: 'xmr', bench: 'bench', benchmarks: 'bench', logs: 'logs', set: 'set', settings: 'set', help: 'help' };
@@ -30,11 +37,13 @@ const GROUPS = [
   ]],
   ['Dual rig (discrete GPU -> Quai KawPoW, CPU -> Monero; docs/dual-rig.md)', [
     ['hartii-hub rig detect [--json]', 'hardware report and eligibility (no downloads, read-only queries)'],
-    ['hartii-hub rig plan [--json]', 'the resource plan: threads, RAM, GPU limits, engines, expected margin'],
-    ['hartii-hub rig start [--seconds N] [--force] [--yes]', 'start GPU front + GPU miner + CPU engine with the plan (Quai dry run by default)'],
+    ['hartii-hub rig plan [--hashgate-pass] [--json]', 'the resource plan: threads, RAM, GPU limits, engines, expected margin'],
+    ['hartii-hub rig start [--hashgate-pass] [--seconds N] [--force]', 'start GPU front + GPU miner + CPU engine with the plan (Quai dry run by default)'],
     ['hartii-hub rig stop', 'stop a running rig: kills only the pids recorded in rig.json'],
   ]],
-  ['Bridges', [
+  ['Bridges & HashGate Hardware Pass', [
+    ['hartii-hub hashgate [--port N] [--token T] [--json]', 'read HashGate Hardware Pass status from 127.0.0.1:8402/status (origins, solves, hashes, device)'],
+    ['hartii-hub hashgate dashboard [--port 8403] [--seconds N]', 'serve read-only localhost HTML status panel reading 127.0.0.1:8402/status'],
     ['hartii-hub bridge [--host H] [--ws-port N] [--http-port N] [--seconds N]', 'serve live Quai mining stats to the BOLTEVM B3JS engine (QuaiAxe panel): ws :8001/ws + http :8081/api/hardware'],
   ]],
   ['Setup and safety', [
@@ -72,6 +81,7 @@ export function renderPlan(plan) {
     `GPU     ${plan.gpu.name ?? 'none'}: ${plan.gpu.front.engine} ${plan.gpu.front.lane} lane :${plan.gpu.front.port} (${plan.gpu.front.mode}), power limit ${plan.gpu.powerLimitW ?? 'n/a'} W (${plan.gpu.powerLimitPct}% of board, set it with your vendor tool), target ${plan.gpu.tempTargetC} C, cutoff ${plan.gpu.cutoffC} C`,
     `MINER   ${plan.gpu.miner ?? 'none set: connect your KawPoW miner to stratum+tcp://127.0.0.1:' + plan.gpu.front.port + ' (user <quai address>.gpu1)'}`,
     `QUAI    ${plan.quaiDryRun ? 'DRY RUN: nothing is submitted (turn off on the Quai screen or rig config)' : 'LIVE: shares are submitted'}`,
+    ...(plan.gpu.front.hashgatePass ? [`PASS    HashGate Hardware Pass ON (127.0.0.1:${plan.gpu.front.hashgatePort || 8402}, loopback pairing required)`] : []),
     `MONEY   ${plan.economics.verdict}`];
   for (const n of plan.notes) L.push(`NOTE    ${n}`);
   return L.join('\n');
@@ -102,6 +112,7 @@ async function rigCmd(args) {
       gpuUsdPerDay: Number.isFinite(gpuUsdPerDay) ? gpuUsdPerDay : null,
       cpuKhs: Number.isFinite(cpuKhs) ? cpuKhs : null,
       usdPerKwh: Number.isFinite(usdPerKwh) ? usdPerKwh : undefined,
+      hashgatePass: !!args['hashgate-pass'],
     });
     out(args.json ? JSON.stringify({ plan, eligibility: el }, null, 1) : `${renderPlan(plan)}\n\n${el.eligible ? 'ELIGIBLE for the dual rig.' : `NOT ELIGIBLE: ${el.reasons.join(' ')}`}`);
     return 0;
@@ -115,7 +126,7 @@ async function rigCmd(args) {
   const rig = hub.getRig({ detect: async () => hw, stateFile: join(hubHome(), 'rig.json'), ...fixtureOpts });
   for (const e of [...Object.values(hub.engines), rig.xmrig, rig.gpuMiner]) e.on('event', (x) => out(`${clockStr(x.t)} ${x.src.padEnd(8)} ${x.text}`));
   rig.on('decision', (d) => { if (d.kind !== 'engine') out(`${clockStr(d.t)} rig      ${d.text}`); });
-  const r = await rig.start({ force: !!args.force });
+  const r = await rig.start({ force: !!args.force, hashgatePass: !!args['hashgate-pass'] });
   if (!r.ok) { process.stderr.write(`hartii-hub: ${r.reason}\n`); await hub.close(); return 2; }
   out(renderPlan(rig.plan));
   const timer = setInterval(() => rig.tick().catch(() => {}), 1000);
@@ -168,7 +179,7 @@ async function rigStop() {
 }
 
 export function parseArgs(argv) {
-  const a = { _: [] }, flags = new Set(['force', 'demo', 'json', 'yes', 'no-color', 'ascii', 'version', 'help', 'h', 'crash-test']);
+  const a = { _: [] }, flags = new Set(['force', 'demo', 'json', 'yes', 'no-color', 'ascii', 'version', 'help', 'h', 'crash-test', 'hashgate-pass']);
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
     if (t === '?' || t === '-h') { a.help = true; continue; }
@@ -264,10 +275,56 @@ async function bridgeCmd(args) {
   return 0;
 }
 
+async function hashgateCmd(args) {
+  const sub = args._[1] || 'status';
+  if (!['status', 'dashboard', 'panel'].includes(sub)) {
+    throw new UsageError('usage: hartii-hub hashgate [status|dashboard] [--port N] [--pass-port N] [--url http://127.0.0.1:8402] [--token T] [--json] [--seconds N]');
+  }
+  const { config } = loadHub(args);
+  const minerHome = config.quai?.home || process.env.HARTII_MINER_HOME || '';
+  if (sub === 'dashboard' || sub === 'panel') {
+    const port = args.port === '0' ? 0 : portArg(args.port, DEFAULT_HASHGATE_DASHBOARD_PORT, 'port');
+    const passPort = portArg(args['pass-port'], config.quai?.hashgatePort || DEFAULT_HASHGATE_PORT, 'pass-port');
+    installExitHandlers();
+    let srv;
+    try {
+      srv = await startHashGateDashboardServer({
+        host: '127.0.0.1',
+        port,
+        passUrl: args.url || '',
+        passPort,
+        token: args.token || '',
+        minerHome,
+        onLog: (l) => out(l),
+      });
+    } catch (e) {
+      process.stderr.write(`hartii-hub: ${e.message}\n`);
+      return 2;
+    }
+    const secs = Number(args.seconds) || 0;
+    await new Promise((resolve) => {
+      if (secs) setTimeout(resolve, secs * 1000);
+      else process.once('SIGINT', resolve);
+    });
+    await srv.close();
+    return 0;
+  }
+  const port = portArg(args.port, config.quai?.hashgatePort || DEFAULT_HASHGATE_PORT, 'port');
+  const st = await fetchHashGateStatus({
+    url: args.url || '',
+    port,
+    token: args.token || '',
+    minerHome,
+  });
+  out(args.json ? JSON.stringify(st, null, 2) : renderHashGateCli(st));
+  return st.online ? 0 : 1;
+}
+
 async function runHeadless(args) {
   const id = args._[1];
-  if (!['quai', 'monero'].includes(id)) throw new UsageError('usage: hartii-hub run <quai|monero> [--seconds N] [--yes]');
-  const { hub } = loadHub(args);
+  if (!['quai', 'monero'].includes(id)) throw new UsageError('usage: hartii-hub run <quai|monero> [--seconds N] [--yes] [--hashgate-pass]');
+  const { hub, config } = loadHub(args);
+  if (id === 'quai' && args['hashgate-pass']) config.quai = { ...config.quai, hashgatePass: true };
   installExitHandlers();
   hub.start({ detect: false });
   for (const ev of ['event']) for (const e of Object.values(hub.engines)) e.on(ev, (x) => out(`${clockStr(x.t)} ${x.src.padEnd(6)} ${x.text}`));
@@ -356,7 +413,8 @@ export async function main(argv) {
     if (cmd === 'run') return await runHeadless(args);
     if (cmd === 'rig') return await rigCmd(args);
     if (cmd === 'bridge') return await bridgeCmd(args);
-    if (cmd) { const n = near(cmd, ['help', 'run', 'status', 'doctor', 'config', 'rig', 'bridge']); throw new UsageError(`Unknown command "${cmd}".${n.length ? ` Did you mean: ${n.join(', ')}?` : ''} Run \`hartii-hub help\` for every command.`); }
+    if (cmd === 'hashgate') return await hashgateCmd(args);
+    if (cmd) { const n = near(cmd, ['help', 'run', 'status', 'doctor', 'config', 'rig', 'bridge', 'hashgate']); throw new UsageError(`Unknown command "${cmd}".${n.length ? ` Did you mean: ${n.join(', ')}?` : ''} Run \`hartii-hub help\` for every command.`); }
     if (!process.stdout.isTTY || !process.stdin.isTTY) { if (args.demo) { await loadScreens(); out(renderText({ v: demoView(), tab: 'dash', ui: await_ui() }, 120, 36)); return 0; } await oneShot(args); return 0; }
     await tui(args); return 0;
   } catch (e) {

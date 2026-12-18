@@ -25,6 +25,10 @@ export function buildQuaiArgs(cfg) {
   if (q.kawpow === false) a.push('--no-kawpow');
   else if (!pool) a.push('--kawpow-port', String(q.kawpowPort || 3335));
   if (q.unlockDesk) a.push('--unlock-desk', q.unlockDesk);
+  if (q.hashgatePass) {
+    a.push('--hashgate-pass');
+    if (q.hashgatePort && Number(q.hashgatePort) !== 8402) a.push('--hashgate-port', String(q.hashgatePort));
+  }
   return a;
 }
 

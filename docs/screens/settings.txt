@@ -1,9 +1,9 @@
 ───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
-  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.8.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.9.0                                                 DEMO DATA: nothing is running
   ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
   ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  985.40 H/s                           cpu 83%  ram 63%
   1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP   8 RIG           tab/←→ switch  1-8 jump  q quit
-╭─ SETTINGS ───────────────────────────────────────────────────────────────────────────── 1/32  saved on every change ─╮
+╭─ SETTINGS ───────────────────────────────────────────────────────────────────────────── 1/34  saved on every change ─╮
 │·▸ Quai    Mode                              solo                                                                     │
 │   Quai    Payout address                    0x0012...5678                                                            │
 │·  Quai    Pool wallet                       not set                                                                  │
@@ -12,6 +12,8 @@
 │   Quai    Bind address                      127.0.0.1                                                                │
 │·  Quai    Allow (CIDR list)                 none                                                                     │
 │   Quai    Status port (pool mode)           3380                                                                     │
+│·  Quai    HashGate Hardware Pass            off                                                                      │
+│   Quai    HashGate Pass port                8402                                                                     │
 │·  Monero  Wallet address                    4DemoD...moDe                                                            │
 │   Monero  Pool (host:port)                  pool.supportxmr.com:3333                                                 │
 │·  Monero  Threads                           10                                                                       │
@@ -21,8 +23,6 @@
 │·  Monero  TLS                               off                                                                      │
 │   Paths   Node binary                       (auto / empty)                                                           │
 │·  Paths   hartii-miner cli.mjs              (auto / empty)                                                           │
-│   Paths   hartii-rx binary                  (auto / empty)                                                           │
-│·  Rig     CPU engine                        hartii-randomx                                                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ ABOUT THIS SETTING  /  WHERE THINGS LIVE ───────────────────────────────────────────────────────────────────────────╮
 │·solo: coinbase = your address. pool: for other miners (SHA-256 and Scrypt only).                                     │

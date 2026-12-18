@@ -1,5 +1,5 @@
 ───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
-  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.8.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.9.0                                                 DEMO DATA: nothing is running
   ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
   ▀▀ ▀▀    ▀▀ ▀▀     QUAI ○ STOPPED    XMR ○ STOPPED                                                   cpu 7%  ram 48%
   1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP   8 RIG           tab/←→ switch  1-8 jump  q quit
@@ -19,7 +19,7 @@
 │·load ▁▁▁▁▁▁▁▁▁▁▁▂▂▂▂▂▂▂▂▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ││·XMR     n/a: start the Monero miner                                    │
 │ temp  n/a: Node cannot read it on this OS  ││         pools pay above a minimum threshold; proof of work, not fixed… │
 │·cpu   12 threads, laptop                   ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   │
-│ guard on                                   ││                                                                        │
+│ guard on    hg off                         ││                                                                        │
 ╰────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────────╯
 ╭─ LAST EVENTS ────────────────────────────────────────────────────────────────────────────────────────── full log: 5 ─╮
 │·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
@@ -30,7 +30,7 @@
 │                                                                                                                      │
 │·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
 │                                                                                                                      │
-│·18:04:08  hub    hartii-hub 0.8.0 ready. Nothing is running.                                                         │
+│·18:04:08  hub    hartii-hub 0.9.0 ready. Nothing is running.                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  ○ nothing running. Start an engine from its tab (s). Dry run is on by default for Quai.
  2 quai  3 monero  4 bench  5 logs  6 settings  7 help  8 rig                                                   q quit

@@ -1,6 +1,6 @@
 {
   "name": "hartii-hub",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "One terminal hub for the Hartii miners: Quai (hartii-miner + KawPoW dual-rig) and Monero (hartii-randomx). Zero dependencies, Node 20+.",
   "type": "module",
   "license": "MIT",
@@ -11,5 +11,5 @@
     "start": "node bin/hartii-hub.mjs",
     "snapshots": "node scripts/make-snapshots.mjs"
   },
-  "files": ["bin", "src", "docs", "README.md", "LICENSE"]
+  "files": ["bin", "src", "docs", "README.md", "CHANGELOG.md", "LICENSE"]
 }

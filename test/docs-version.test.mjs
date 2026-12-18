@@ -6,12 +6,13 @@ import { VERSION as UI_VERSION } from '../src/ui/chrome.mjs';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
-test('version fence: package.json, CLI, TUI header, README and bridge docs agree on 0.8.0', () => {
+test('version fence: package.json, CLI, TUI header, README, CHANGELOG and bridge docs agree on 0.9.0', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '0.8.0');
+  assert.equal(pkg.version, '0.9.0');
   assert.equal(CLI_VERSION, pkg.version);
   assert.equal(UI_VERSION, pkg.version);
   assert.match(read('README.md'), new RegExp(`\\*\\*${pkg.version}\\b`));
+  assert.match(read('CHANGELOG.md'), new RegExp(`^# Changelog\\s+## ${pkg.version.replaceAll('.', '\\.')} \\(`));
   assert.match(read('docs/b3js-bridge.md'), new RegExp(`hartii-hub ${pkg.version}`));
 });
 

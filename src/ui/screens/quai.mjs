@@ -109,6 +109,15 @@ function tools(ctx, x, y, w, h) {
   if (st?.running) put('self-test: running ...', S.warn);
   else if (st?.data) put(`self-test: ${st.data.ok ? 'PASSED' : 'FAILED'} (${st.data.accepted} shares accepted offline)`, st.data.ok ? S.up : S.signal);
   else put('self-test: not run yet (t). Fully offline, nothing leaves this machine.', S.muted);
+  const hg = v.hashgate;
+  if (hg?.online) {
+    put(`hashgate: ONLINE (${hg.device || 'Hardware Pass'})`, S.up);
+    put(`  ${hg.pairedOrigins?.length ?? 0} orig | ${nf(hg.totalSolved)} solves | ${nf(hg.totalHashes)} H`, S.ink);
+  } else if (hg?.authRequired) {
+    put(`hashgate: ${hg.url} auth required (set HASHGATE_MINER_TOKEN)`, S.warn);
+  } else {
+    put(`hashgate: off (127.0.0.1:${v.cfg.quai.hashgatePort || 8402}; run --hashgate-pass)`, S.muted);
+  }
 }
 
 export default {

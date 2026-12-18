@@ -1,5 +1,5 @@
 ───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
-  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.8.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.9.0                                                 DEMO DATA: nothing is running
   ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
   ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  985.40 H/s                           cpu 83%  ram 63%
   1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP   8 RIG           tab/←→ switch  1-8 jump  q quit
@@ -30,7 +30,7 @@
 │ press l: read the current bonus tiers (read-only RPC)        ││  OK  Quai SHA-256 template  height 981712, 143 ms    │
 │·workers advertising a lock: 0   tranches: 0                  ││·profit @ 100 TH/s assumed: 447.096 QUAI/day (engine… │
 │                                                              ││ self-test: not run yet (t). Fully offline, nothing … │
-│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
+│·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · ││·hashgate: ONLINE (Hartii Miner Hardware Pass)        │
 ╰──────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────╯
  ● running: Quai miner, Monero miner
  s stop  up/dn select  enter edit  ←→ adjust  d dry run  m mode  b bridge on  p profit  o doctor  l lmt         q quit

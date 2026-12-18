@@ -48,8 +48,8 @@ export function demoView({ scenario = 'mining', now = DEMO_NOW, cores = 12 } = {
     : { id: 'quai', state: 'running', pid: 18344, running: true, external: false, data: qdata, lastError: null, startedAt: now - 5412000, tools: {}, lastShareAt: building ? now - 9000 : now - 1700, cpuThreads: 0, mode: 'solo', dryRun: true, cmdline: `node cli.mjs start --plain --mode solo --quai ${DEMO_QUAI} --host 127.0.0.1 --dry-run` };
 
   const t = (m, s) => now - (m * 60 + s) * 1000;
-  const events = scenario === 'idle' ? [{ t: t(0, 4), src: 'hub', level: 'info', text: 'hartii-hub 0.8.0 ready. Nothing is running.' }] : [
-    { t: t(41, 12), src: 'hub', level: 'info', text: 'hartii-hub 0.8.0 ready. Dry run is on for Quai.' },
+  const events = scenario === 'idle' ? [{ t: t(0, 4), src: 'hub', level: 'info', text: 'hartii-hub 0.9.0 ready. Nothing is running.' }] : [
+    { t: t(41, 12), src: 'hub', level: 'info', text: 'hartii-hub 0.9.0 ready. Dry run is on for Quai.' },
     { t: t(40, 2), src: 'quai', level: 'info', text: 'Quai started: solo mode, DRY RUN (nothing is submitted), payout 0x0012...5678' },
     { t: t(39, 51), src: 'quai', level: 'info', text: 'Quai: engine is up, status is flowing' },
     { t: t(33, 20), src: 'quai', level: 'info', text: 'Quai: worker connected: rig1 (192.168.1.40) on sha' },
@@ -81,6 +81,9 @@ export function demoView({ scenario = 'mining', now = DEMO_NOW, cores = 12 } = {
     sys: scenario === 'idle' ? { cpuPct: 7, memTotal: 15.7 * 2 ** 30, memFree: 8.1 * 2 ** 30, memUsedPct: 48, tempC: null, cores } : { cpuPct: building ? 94 : 83, memTotal: 15.7 * 2 ** 30, memFree: building ? 1.9 * 2 ** 30 : 5.8 * 2 ** 30, memUsedPct: building ? 88 : 63, tempC: null, cores },
     hist: { cpu: wave(120, mining ? 70 : 6, mining ? 18 : 3, 1), mem: wave(120, mining ? 62 : 48, 4, 2), quai: mining ? wave(120, 2.5e12, 3e11, 3) : [], monero: mining && !building ? wave(120, 985, 24, 4) : [], gpu: [] },
     events, logs, tools, bench: { running: null, history }, bridge: { running: false, host: '127.0.0.1', wsPort: 8001, httpPort: 8081, clients: 0, error: null },
+    hashgate: scenario === 'idle'
+      ? { online: false, authRequired: false, url: 'http://127.0.0.1:8402', device: null, profiles: [], pairedOrigins: [], totalSolved: 0, totalHashes: 0 }
+      : { online: true, authRequired: false, url: 'http://127.0.0.1:8402', device: 'Hartii Miner Hardware Pass', profiles: ['quai/scrypt-v1', 'quai/sha256d-v1'], pairedOrigins: ['https://hartiilabs.com'], totalSolved: 14, totalHashes: 18432 },
     paths: { quai: '../hartii-miner-oss/src/cli.mjs', monero: '../hartii-randomx/src/cli.mjs' },
   };
 }
