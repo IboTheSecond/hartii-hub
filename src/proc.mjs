@@ -9,7 +9,17 @@ const isWin = process.platform === 'win32';
 
 export const isPidAlive = (pid) => {
   if (!Number.isInteger(pid) || pid <= 0) return false;
-  try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
+  try {
+    process.kill(pid, 0);
+    if (process.platform === 'linux') {
+      try {
+        const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+        const rpar = stat.lastIndexOf(')');
+        if (rpar >= 0 && stat.slice(rpar + 2).trim().startsWith('Z')) return false;
+      } catch { /* proc disappeared between kill(0) and read -> dead */ return false; }
+    }
+    return true;
+  } catch (e) { return e?.code === 'EPERM'; }
 };
 
 export function registerExitCleanup(fn) {
@@ -49,6 +59,7 @@ export function killPidTreeSync(pid) { killTreeSync(pid); }
 export function killAllSync() { for (const c of [...registry]) killTreeSync(c); registry.clear(); }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms).unref());
+const sleepRef = (ms) => new Promise((r) => setTimeout(r, ms));
 const exited = (c) => c.exitCode !== null || c.signalCode !== null;
 
 /** Polite first (POSIX SIGINT -> SIGTERM -> SIGKILL to group + pid), then the whole tree. Resolves when the process is gone. */
@@ -80,12 +91,12 @@ export async function terminateRecordedPid(pid, { group = false, graceMs = 1500 
     if (group) { try { process.kill(-pid, 'SIGTERM'); } catch { /* ignore */ } }
     try { process.kill(pid, 'SIGTERM'); } catch { /* ignore */ }
     const deadline = Date.now() + graceMs;
-    while (isPidAlive(pid) && Date.now() < deadline) await sleep(40);
+    while (isPidAlive(pid) && Date.now() < deadline) await sleepRef(40);
   }
   if (isPidAlive(pid)) {
     killPidTreeSync(pid);
     const deadline = Date.now() + 1500;
-    while (isPidAlive(pid) && Date.now() < deadline) await sleep(40);
+    while (isPidAlive(pid) && Date.now() < deadline) await sleepRef(40);
   }
 }
 
@@ -137,7 +148,7 @@ export function inspectProcesses(pids) {
     if (!aliveList.length) return map;
     const filter = aliveList.map((p) => `ProcessId=${p}`).join(' OR ');
     const ps = `@(Get-CimInstance Win32_Process -Filter '${filter}' | ForEach-Object { [pscustomobject]@{ pid = $_.ProcessId; cmd = $_.CommandLine; ms = if ($_.CreationDate) { ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } else { $null } } }) | ConvertTo-Json -Compress`;
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', windowsHide: true, timeout: 8000 });
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', windowsHide: true, timeout: 25_000 });
     if (r.status === 0 && r.stdout && r.stdout.trim()) {
       try {
         const raw = JSON.parse(r.stdout.trim());
