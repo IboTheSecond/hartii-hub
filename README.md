@@ -1,6 +1,6 @@
 # hartii-hub
 
-**0.9.0 dual-rig, HashGate Hardware Pass & B3JS bridge**: a discrete GPU mines Quai (KawPoW — recommended via user-installed `T-Rex`/`lolMiner`, or native `hartii-kawpow` beta) while the CPU mines Monero (RandomX — recommended via user-installed `XMRig`, or native `hartii-rx` beta), fronted by `hartii-miner` v0.10.0 (`dryRun: true` and `hathor: false` by default, opt-in `--hashgate-pass` on `127.0.0.1:8402`) and orchestrated from one terminal with a resource plan, `hartii-hub hashgate` CLI & localhost status panel, live B3JS bridge toggle (`b` on Quai screen), thermal/battery guards, and a GPU profit switcher.
+**0.10.0 dual-rig, HashGate Hardware Pass & B3JS bridge**: a discrete GPU mines Quai (KawPoW — recommended via user-installed `T-Rex`/`lolMiner`, or native `hartii-kawpow` beta) while the CPU mines Monero (RandomX — recommended via user-installed `XMRig`, or native `hartii-rx` beta), fronted by `hartii-miner` v0.11.0 (`dryRun: true` and `hathor: false` by default, opt-in `--hashgate-pass` on `127.0.0.1:8402`) and orchestrated from one terminal with a resource plan, `hartii-hub hashgate` CLI & localhost status panel, live B3JS bridge toggle (`b` on Quai screen), thermal/battery guards, and a GPU profit switcher.
 
 ## Honest Dual-Rig Economics (spot revenue vs wall power — usually negative net)
 
@@ -60,7 +60,7 @@ Colour: truecolor, 256, 16, or none. `NO_COLOR`, non-TTY and `TERM=dumb` give no
 - **Resource guard:** asks before the Quai CPU lane and Monero full mode run together, when threads leave fewer than 2 cores free, when full mode starts with under ~2.8 GB free RAM, or when the Quai pool binds beyond loopback without an allow list. Default Monero threads = cores minus 2. Laptop detection is best effort (battery present); "unknown" is treated as a possible laptop.
 - Benchmarks: the SHA-256d probe is the hub's own 1.5 s `node:crypto` yardstick, not hartii-miner's engine. A CPU is a toy for both coins.
 
-## Dual rig (0.9.0)
+## Dual rig (0.10.0)
 
 ```
 hartii-hub rig detect [--json]                              # hardware report + eligibility (exit 1 if not dual-capable)
@@ -69,7 +69,7 @@ hartii-hub rig start [--hashgate-pass] [--seconds N] [--force] # Quai front (+ o
 hartii-hub rig stop                                         # verifies process identity & kills only pids recorded in ~/.hartii-hub/rig.json
 ```
 
-## HashGate Hardware Pass (`hartii-hub hashgate`, 0.9.0)
+## HashGate Hardware Pass (`hartii-hub hashgate`, 0.10.0)
 
 ```
 hartii-hub hashgate [--port 8402] [--token T] [--json]      # read 127.0.0.1:8402/status (device, paired origins, solves, hashes, budget)
@@ -88,7 +88,7 @@ Our own zero-dependency pure-Rust engines (`hartii-rx` v1.2+ for CPU RandomX, `h
 
 `hartii-hub run <quai|monero> [--seconds N] [--yes]` headless start with events printed; `status [--json]`; `doctor`; `config [path|show]`; `--snapshot <screen|all> [--scenario mining|building|idle] [--width N --height N] [--out FILE]`.
 
-## B3JS bridge (0.9.0)
+## B3JS bridge (0.10.0)
 
 Press `b` on the Quai screen inside the TUI (or run headless `hartii-hub bridge`) to serve your live Quai mining stats (including dual-rig GPU telemetry without double-counting, never addresses or earnings; synthetic dry-run shares are never reported as live mining) to the BOLTEVM B3JS engine's QuaiAxe panel using its published Mining Middleware Protocol: `ws://127.0.0.1:8001/ws` and `http://127.0.0.1:8081/api/hardware`. Supports `QAXE_MW_WS_PORT`, `QAXE_MW_HTTP_PORT`, `QAXE_MW_POLL_MS` and Settings (`bridge.*`). Localhost only unless you pass `--host`, with `Host` anti-DNS-rebinding, `Origin` checks, and RFC 6455 frame bounds. Details: [docs/b3js-bridge.md](docs/b3js-bridge.md).
 

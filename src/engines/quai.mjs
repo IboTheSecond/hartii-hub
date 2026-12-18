@@ -116,8 +116,19 @@ export class QuaiEngine extends Engine {
     if (this.state === 'external') { this.external = false; this.data = null; this.setState('stopped'); }
   }
   #diff(s) {
-    for (const l of s.logs) if (!this.seenLogs.has(l)) { this.seenLogs.add(l); this.event(`Quai: ${l.replace(/^\d\d:\d\d:\d\d\s+/, '')}`); }
-    for (const x of s.submissions) { const k = `${x.at}|${x.hash || x.error}`; if (!this.seenSubs.has(k)) { this.seenSubs.add(k); this.event(`Quai: ${x.kind || 'submit'} ${x.outcome || ''} ${x.hash ? x.hash.slice(0, 14) + '...' : ''}`.trim(), /accept|valid|block|sub/i.test(x.outcome || '') ? 'good' : 'warn'); this.emit('share', { engine: 'quai', ok: true }); } }
+    const cap = (set, limit = 500) => {
+      while (set.size > limit) set.delete(set.values().next().value);
+    };
+    for (const l of s.logs) if (!this.seenLogs.has(l)) { this.seenLogs.add(l); cap(this.seenLogs); this.event(`Quai: ${l.replace(/^\d\d:\d\d:\d\d\s+/, '')}`); }
+    for (const x of s.submissions) {
+      const k = `${x.at}|${x.hash || x.error}`;
+      if (!this.seenSubs.has(k)) {
+        this.seenSubs.add(k); cap(this.seenSubs);
+        const accepted = /accept|valid|block|sub/i.test(x.outcome || '');
+        this.event(`Quai: ${x.kind || 'submit'} ${x.outcome || ''} ${x.hash ? x.hash.slice(0, 14) + '...' : ''}`.trim(), accepted ? 'good' : 'warn');
+        this.emit('share', { engine: 'quai', ok: accepted });
+      }
+    }
   }
 
   async stop() {
@@ -143,7 +154,12 @@ export class QuaiEngine extends Engine {
     if (!cli) return { ok: false, error: 'hartii-miner not found: set paths.quaiCli in Settings or HARTII_MINER_CLI' };
     const cfg = this.getConfig();
     const addr = cfg.quai.address;
-    const argv = { profit: ['profit', '--json', ...(opts.args || [])], doctor: ['doctor', '--json', ...(addr ? ['--quai', addr] : [])], lmt: ['lmt', '--json'], selftest: ['test'] }[name];
+    const argv = {
+      profit: ['profit', '--json', ...(opts.args || [])],
+      doctor: ['doctor', '--json', ...(addr ? ['--quai', addr] : []), ...(cfg.quai.unlockDesk ? ['--unlock-desk', cfg.quai.unlockDesk] : [])],
+      lmt: ['lmt', '--json'],
+      selftest: ['test'],
+    }[name];
     if (!argv) return { ok: false, error: `unknown tool ${name}` };
     const r = await runCollect(this.nodeBin(), [cli, ...argv], { timeoutMs: name === 'selftest' ? 150_000 : 60_000, env: this.env(), onLine });
     let res;

@@ -161,8 +161,10 @@ export function renderHashGateCli(st) {
     L.push(`  Solves         ${st.totalSolved.toLocaleString('en-US')} total${st.activeSolves ? ` (${st.activeSolves} active)` : ''}`);
     L.push(`  Hashes         ${st.totalHashes.toLocaleString('en-US')} total`);
     if (st.maxGlobalHashesPerMin > 0) {
-      L.push(`  Budget (1m)    ${st.globalHashesUsedInWindow.toLocaleString('en-US')} / ${st.maxGlobalHashesPerMin.toLocaleString('en-US')} hashes`);
+      const pct = Math.min(100, Math.round((st.globalHashesUsedInWindow / st.maxGlobalHashesPerMin) * 100));
+      L.push(`  Budget (1m)    ${st.globalHashesUsedInWindow.toLocaleString('en-US')} / ${st.maxGlobalHashesPerMin.toLocaleString('en-US')} hashes (${pct}%)`);
     }
+    if (st.uptimeSec > 0) L.push(`  Uptime         ${st.uptimeSec}s`);
     L.push(`  Paired origins (${st.pairedOrigins.length})${st.pairedOrigins.length ? '' : '  none yet'}`);
     for (const orig of st.pairedOrigins) L.push(`    - ${orig}`);
   } else if (st.authRequired) {
@@ -223,7 +225,11 @@ async function tick(){
     const s=await (await fetch('/api/status',{cache:'no-store'})).json();
     $('pass-url').textContent=String(s.url||'http://127.0.0.1:8402')+'/status';
     const b=$('badge');
-    if(s.online){b.textContent='ONLINE';b.className='badge on';}
+    const maxH=Number(s.maxGlobalHashesPerMin)||0, usedH=Number(s.globalHashesUsedInWindow)||0;
+    const pct=maxH>0?Math.min(100,Math.round((usedH/maxH)*100)):0;
+    if(s.online && pct>=80){b.textContent='HIGH LOAD '+pct+'%';b.className='badge warn';}
+    else if(s.online && Number(s.activeSolves)>0){b.textContent='SOLVING';b.className='badge on';}
+    else if(s.online){b.textContent='ONLINE';b.className='badge on';}
     else if(s.authRequired){b.textContent='AUTH REQUIRED';b.className='badge warn';}
     else{b.textContent='OFFLINE';b.className='badge off';}
     $('device').textContent=s.online?(s.device||'Hardware Pass'):(s.error||'offline');
@@ -231,8 +237,6 @@ async function tick(){
     $('hashes').textContent=nf(s.totalHashes);
     const list=Array.isArray(s.pairedOrigins)?s.pairedOrigins:[];
     $('origin-count').textContent=nf(list.length);
-    const maxH=Number(s.maxGlobalHashesPerMin)||0, usedH=Number(s.globalHashesUsedInWindow)||0;
-    const pct=maxH>0?Math.min(100,Math.round((usedH/maxH)*100)):0;
     $('budget-bar').style.width=pct+'%';
     $('budget-text').textContent=maxH>0?(nf(usedH)+' / '+nf(maxH)+' hashes ('+pct+'%)'):'no budget data';
     $('profiles').textContent=s.profiles&&s.profiles.length?('Profiles: '+s.profiles.join(', ')):'';
