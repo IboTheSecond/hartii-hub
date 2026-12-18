@@ -80,7 +80,8 @@ export function demoView({ scenario = 'mining', now = DEMO_NOW, cores = 12 } = {
     now, demo: true, cfg, quai, monero, laptop: 'laptop', cpuModel: bench.cpu, running: scenario === 'idle' ? [] : ['Quai miner', 'Monero miner'],
     sys: scenario === 'idle' ? { cpuPct: 7, memTotal: 15.7 * 2 ** 30, memFree: 8.1 * 2 ** 30, memUsedPct: 48, tempC: null, cores } : { cpuPct: building ? 94 : 83, memTotal: 15.7 * 2 ** 30, memFree: building ? 1.9 * 2 ** 30 : 5.8 * 2 ** 30, memUsedPct: building ? 88 : 63, tempC: null, cores },
     hist: { cpu: wave(120, mining ? 70 : 6, mining ? 18 : 3, 1), mem: wave(120, mining ? 62 : 48, 4, 2), quai: mining ? wave(120, 2.5e12, 3e11, 3) : [], monero: mining && !building ? wave(120, 985, 24, 4) : [], gpu: [] },
-    events, logs, tools, bench: { running: null, history }, paths: { quai: '../hartii-miner-oss/src/cli.mjs', monero: '../hartii-randomx/src/cli.mjs' },
+    events, logs, tools, bench: { running: null, history }, bridge: { running: false, host: '127.0.0.1', wsPort: 8001, httpPort: 8081, clients: 0, error: null },
+    paths: { quai: '../hartii-miner-oss/src/cli.mjs', monero: '../hartii-randomx/src/cli.mjs' },
   };
 }
 function idleMonero(cfg) { return { id: 'monero', state: 'stopped', pid: null, running: false, phase: 'idle', datasetPct: null, datasetSecs: null, hashrate: 0, accepted: 0, rejected: 0, height: null, diff: null, secPerShare: null, lastShareAt: null, threads: null, mode: null, pool: null, lastError: null, startedAt: null, cmdline: '', uptimeSec: 0 }; }

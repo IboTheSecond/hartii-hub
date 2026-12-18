@@ -1,23 +1,27 @@
-# B3JS bridge (hartii-hub 0.6.0)
+# B3JS bridge (hartii-hub 0.7.0)
 
 Shows your live Hartii mining in the **BOLTEVM B3JS engine** (its QuaiAxe panel and Furnace World), or in anything
 else that speaks B3JS's published *Mining Middleware Protocol*.
 
 ```
-hartii-miner (status) ──► hartii-hub bridge ──► ws://127.0.0.1:8001/ws         (push, ~1 Hz)
-                                             └► http://127.0.0.1:8081/api/hardware (GET, CORS *)
-                                                          ▲
-                                         B3JS editor ─────┘  QuaiAxe tab → untick "simulate" → Start Miner
+hartii-miner (status) + dual-rig GPU ──► hartii-hub bridge ──► ws://127.0.0.1:8001/ws         (push, ~1 Hz)
+                                                            └► http://127.0.0.1:8081/api/hardware (GET, CORS *)
+                                                                         ▲
+                                                        B3JS editor ─────┘  QuaiAxe tab → untick "simulate" → Start Miner
 ```
 
 ## Run it
 
+- **Inside the TUI:** press `b` on the Quai screen (`2`) to start/stop the bridge (live status shows `B3JS :8001 (N clients)`), or enable `bridge.enabled: true` in Settings (`6`) to auto-start it on launch.
+- **Headless CLI:**
 ```
 hartii-hub bridge                          # localhost, default ports 8001 (ws) / 8081 (http)
 hartii-hub bridge --seconds 60             # stop after a minute
 hartii-hub bridge --ws-port 18001 --http-port 18081
 hartii-hub bridge --host 0.0.0.0           # LAN: see "Safety"
 ```
+- **Environment variables (Mining Middleware Protocol):** `QAXE_MW_WS_PORT`, `QAXE_MW_HTTP_PORT`, and `QAXE_MW_POLL_MS` are honored by `hartii-hub bridge` (precedence: CLI flag > env var > config > defaults).
+- **Dual-rig GPU feed:** when the dual-rig GPU miner is running, its hashrate/shares are forwarded automatically if `hartii-miner` is not already counting that KawPoW worker (never double-counted).
 
 It reads hartii-miner's own status, whether the hub started the miner or you started it yourself. It starts **no**
 engine and changes nothing. In B3JS: QuaiAxe tab, untick **simulate**, press **Start Miner**. The state goes

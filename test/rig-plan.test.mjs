@@ -32,6 +32,18 @@ test('economics line uses the engines own numbers or says n/a', () => {
   assert.ok(p.economics.netUsdPerDay < 0); assert.match(p.economics.verdict, /not profitable/i);
   const none = planRig(hw(), cfg()); assert.equal(none.economics.netUsdPerDay, null); assert.match(none.economics.verdict, /n\/a/);
 });
+test('honest engine selection: prefers user-configured XMRig/GPU miner and labels native engines as beta', () => {
+  const defPlan = planRig(hw(), cfg());
+  assert.match(defPlan.cpu.engineLabel, /beta/i);
+  assert.match(defPlan.gpu.engineLabel, /beta/i);
+  const extCfg = cfg();
+  extCfg.rig.xmrig.path = '/usr/local/bin/xmrig';
+  extCfg.rig.gpuMiner.path = '/usr/local/bin/t-rex';
+  const extPlan = planRig(hw(), extCfg);
+  assert.equal(extPlan.cpu.engine, 'xmrig');
+  assert.match(extPlan.cpu.engineLabel, /external/);
+  assert.match(extPlan.gpu.engineLabel, /t-rex.*external/);
+});
 
 const cand = (id, net) => ({ id, label: id, revenueUsdPerDay: net + 0.3, powerW: 125, source: 'test' }); // 125 W * 24h = 3 kWh at 0.10 = 0.30
 const sw = (o = {}) => new ProfitSwitcher({ usdPerKwh: 0.1, hysteresisPct: 10, minMs: 30 * 60e3, ...o });

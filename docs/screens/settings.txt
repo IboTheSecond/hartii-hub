@@ -1,9 +1,9 @@
 ───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
-  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.6.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.7.0                                                 DEMO DATA: nothing is running
   ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
   ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  985.40 H/s                           cpu 83%  ram 63%
   1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP   8 RIG           tab/←→ switch  1-8 jump  q quit
-╭─ SETTINGS ───────────────────────────────────────────────────────────────────────────── 1/28  saved on every change ─╮
+╭─ SETTINGS ───────────────────────────────────────────────────────────────────────────── 1/32  saved on every change ─╮
 │·▸ Quai    Mode                              solo                                                                     │
 │   Quai    Payout address                    0x0012...5678                                                            │
 │·  Quai    Pool wallet                       not set                                                                  │

@@ -16,7 +16,8 @@ export function defaultConfig({ cores = cpus().length, env = process.env } = {})
     version: 1,
     // '' = auto: HARTII_MINER_CLI / HARTII_RANDOMX_CLI, then the sibling checkouts next to this one.
     paths: { node: '', quaiCli: env.HARTII_MINER_CLI || '', randomxCli: env.HARTII_RX_BIN || env.HARTII_RANDOMX_CLI || '' },
-    quai: { mode: 'solo', address: '', poolAddress: '', dryRun: true, cpuThreads: 0, host: '127.0.0.1', allow: [], home: '', statusPort: 3380, hathor: true, scrypt: true, kawpow: true },
+    quai: { mode: 'solo', address: '', poolAddress: '', dryRun: true, cpuThreads: 0, host: '127.0.0.1', allow: [], home: '', statusPort: 3380, hathor: false, scrypt: true, kawpow: true },
+    bridge: { enabled: false, host: '127.0.0.1', wsPort: 8001, httpPort: 8081 },
     monero: { wallet: '', pool: 'pool.supportxmr.com:3333', threads: defaultThreads(cores), mode: 'full', minutes: 0, diff: '', tls: false },
     ui: { color: 'auto', ascii: false, motion: true, guard: true },
     // dual rig: discrete GPU -> Quai KawPoW, CPU -> Monero. See docs/dual-rig.md
@@ -87,6 +88,10 @@ export const FIELDS = [
   { path: 'rig.pauseOnBattery', group: 'Rig', label: 'Pause on battery', type: 'bool', help: 'Stop the rig when the PC runs on battery.' },
   { path: 'rig.xmrig.path', group: 'Rig', label: 'XMRig executable', type: 'text', help: 'Path to an XMRig you installed yourself. The hub never downloads one.' },
   { path: 'rig.gpuMiner.path', group: 'Rig', label: 'KawPoW GPU miner', type: 'text', help: 'Path to T-Rex, lolMiner, kawpowminer ... you installed yourself.' },
+  { path: 'bridge.enabled', group: 'Bridge', label: 'B3JS telemetry bridge', type: 'bool', help: 'Start the local B3JS Mining Middleware bridge on hub launch (or press b on the Quai screen).' },
+  { path: 'bridge.host', group: 'Bridge', label: 'Bridge bind address', type: 'text', help: '127.0.0.1 default (protocol has no auth).' },
+  { path: 'bridge.wsPort', group: 'Bridge', label: 'Bridge WebSocket port', type: 'int', validate: validateInt(1, 65535), help: 'WebSocket /ws port (default 8001; QAXE_MW_WS_PORT overrides in CLI).' },
+  { path: 'bridge.httpPort', group: 'Bridge', label: 'Bridge HTTP port', type: 'int', validate: validateInt(1, 65535), help: 'HTTP /api/hardware port (default 8081; QAXE_MW_HTTP_PORT overrides in CLI).' },
   { path: 'ui.color', group: 'Look', label: 'Colour', type: 'enum', values: ['auto', 'truecolor', '256', '16', 'none'], help: 'auto honours NO_COLOR and your terminal.' },
   { path: 'ui.ascii', group: 'Look', label: 'ASCII glyphs only', type: 'bool', help: 'For terminals without block, box and braille glyphs.' },
   { path: 'ui.motion', group: 'Look', label: 'Animation', type: 'bool', help: 'Camel, spinner and scan line. Off = redraw once a second.' },

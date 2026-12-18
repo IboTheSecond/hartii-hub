@@ -185,17 +185,23 @@ const portArg = (v, def, name) => {
   return n;
 };
 
-/** Headless B3JS telemetry bridge: reads hartii-miner's status (started here or elsewhere) and serves it. Starts no engine. */
+/** Headless B3JS telemetry bridge: reads hartii-miner's status (and dual-rig GPU if running) and serves it. Starts no engine. */
 async function bridgeCmd(args) {
-  const { startB3Bridge, DEFAULTS } = await import('./bridge/b3js.mjs');
-  const host = args.host || DEFAULTS.host;
+  const { startB3Bridge, DEFAULTS, envConfig } = await import('./bridge/b3js.mjs');
+  const { hub, config } = loadHub(args);
+  const envCfg = envConfig(process.env);
+  const bCfg = config.bridge || {};
+  const host = args.host || bCfg.host || DEFAULTS.host;
   if (!/^[\w.:-]+$/.test(host)) throw new UsageError('--host must be a host name or IP');
-  const wsPort = portArg(args['ws-port'], DEFAULTS.wsPort, 'ws-port'), httpPort = portArg(args['http-port'], DEFAULTS.httpPort, 'http-port');
-  const { hub } = loadHub(args);
+  const wsDefault = process.env.QAXE_MW_WS_PORT ? envCfg.wsPort : (bCfg.wsPort ?? envCfg.wsPort);
+  const httpDefault = process.env.QAXE_MW_HTTP_PORT ? envCfg.httpPort : (bCfg.httpPort ?? envCfg.httpPort);
+  const wsPort = portArg(args['ws-port'], wsDefault, 'ws-port');
+  const httpPort = portArg(args['http-port'], httpDefault, 'http-port');
+  const intervalMs = envCfg.intervalMs;
   installExitHandlers();
   hub.start({ detect: false });
   let bridge;
-  try { bridge = await startB3Bridge({ getQuaiView: () => hub.engines.quai.view(), host, wsPort, httpPort, onLog: (l) => out(l) }); }
+  try { bridge = await startB3Bridge({ getQuaiView: () => hub.engines.quai.view(), getRigView: () => hub.rig?.view?.() ?? null, host, wsPort, httpPort, intervalMs, onLog: (l) => out(l) }); }
   catch (e) { process.stderr.write(`hartii-hub: ${e.message}\n`); await hub.close(); return 2; }
   if (host !== '127.0.0.1' && host !== 'localhost' && host !== '::1') out('Note: the protocol has no auth; anyone who can reach this host can read your hashrate and share counts (never addresses or keys).');
   out('Open the B3JS editor, QuaiAxe tab, untick "simulate", Start Miner. Ctrl+C to stop.');

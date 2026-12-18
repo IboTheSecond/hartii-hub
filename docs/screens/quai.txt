@@ -1,5 +1,5 @@
 ───▄▄──▄▄────▄▀▀▀▄──────────────────────────────────────────────────────────────────────────────────────────────────────
-  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.6.0                                                 DEMO DATA: nothing is running
+  ▀▀▀▀▄▀▀▀▀▄ ▀▀▀▀▀   HARTII · HUB v0.7.0                                                 DEMO DATA: nothing is running
   ▀▀▀▀▀▀▀▀▀▀▀▀▀      one terminal for the Hartii miners // quai + monero // your keys, your hash, your call
   ▀▀ ▀▀    ▀▀ ▀▀     QUAI ● RUNNING  2.60 TH/s    XMR ● RUNNING  985.40 H/s                           cpu 83%  ram 63%
   1 DASH   2 QUAI   3 MONERO   4 BENCH   5 LOGS   6 SETTINGS   7 HELP   8 RIG           tab/←→ switch  1-8 jump  q quit
@@ -12,7 +12,7 @@
 │   Dry run (never submit) on                          ││                                                              │
 │·  CPU lane threads       0                           ││·last Quai submit workshare accepted                          │
 │   Bind address           127.0.0.1                   ││ Hathor lane      merge-mining on SHA jobs (pooled, 10% in QU │
-│·  Allow (CIDR list)      none                        ││·no-leak guard    proven (off)                                │
+│·  Allow (CIDR list)      none                        ││·no-leak guard    proven (off)  |  B3JS off (b)               │
 │                                                      ││                                                              │
 │·s stop                                               ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
 │ solo: coinbase = your address. pool: for other mine… ││ 2.60 TH/s     ▄▄▄▄▅▅▆▇▇█████▇▇▆▆▆▆▆▆▆▆▆▆▅▅▄▄▄▄▄▄▅▅▆▇▇▇██▇▇▇▆ │
@@ -33,4 +33,4 @@
 │·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · ││·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   ·   · │
 ╰──────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────╯
  ● running: Quai miner, Monero miner
- s stop  up/dn select  enter edit  ←→ adjust  d dry run  m mode  p profit  o doctor  l lmt  t self-test         q quit
+ s stop  up/dn select  enter edit  ←→ adjust  d dry run  m mode  b bridge on  p profit  o doctor  l lmt         q quit

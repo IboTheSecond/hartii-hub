@@ -14,6 +14,19 @@ import { createHash } from 'node:crypto';
 export const DEFAULTS = Object.freeze({ host: '127.0.0.1', wsPort: 8001, httpPort: 8081, intervalMs: 1000 });
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
+/** Read optional Mining Middleware Protocol environment overrides (QAXE_MW_WS_PORT, QAXE_MW_HTTP_PORT, QAXE_MW_POLL_MS). */
+export function envConfig(env = process.env) {
+  const num = (k, min, max, def) => {
+    const v = Number(env?.[k]);
+    return Number.isInteger(v) && v >= min && v <= max ? v : def;
+  };
+  return {
+    wsPort: num('QAXE_MW_WS_PORT', 1, 65535, DEFAULTS.wsPort),
+    httpPort: num('QAXE_MW_HTTP_PORT', 1, 65535, DEFAULTS.httpPort),
+    intervalMs: num('QAXE_MW_POLL_MS', 100, 60_000, DEFAULTS.intervalMs),
+  };
+}
+
 /** Cumulative, monotonic counter. The protocol says counters must never go back to 0 mid-session (the client diffs
  *  them to find new shares). If hartii-miner restarts, its own counter resets; we carry the old total forward. */
 export class Monotonic {
@@ -33,18 +46,29 @@ export function pickDifficulty(workers) {
   return best ? best.diff : 0;
 }
 
-/** Map the hub's Quai engine view (hartii-miner status) to the B3JS payload. Pure apart from the two counters. */
-export function toPayload(quaiView, counters, { now = Date.now(), bridgeStartedAt = now } = {}) {
+/** Map the hub's Quai engine view (hartii-miner status) and optional dual-rig GPU view to the B3JS payload.
+ *  Adds direct dual-rig GPU hashrate/shares ONLY when hartii-miner is not already reporting a live KawPoW worker (no double-counting). */
+export function toPayload(quaiView, counters, { rigView = null, now = Date.now(), bridgeStartedAt = now } = {}) {
   const d = quaiView?.data;
-  const live = !!d?.fresh && (quaiView.running || quaiView.state === 'external' || quaiView.state === 'running');
-  const hashrate = live ? Math.max(0, Math.round(d.hashrate?.total || 0)) : 0;
+  const quaiLive = !!d?.fresh && (quaiView.running || quaiView.state === 'external' || quaiView.state === 'running');
+  const quaiHasKawpow = quaiLive && (d.workers || []).some((w) => /kawpow/i.test(w.algo || '') && (w.hashrate || 0) > 0);
+  const gpu = rigView?.roles?.gpu;
+  const gpuLive = !!(gpu && (gpu.running || gpu.state === 'running') && Number.isFinite(gpu.hashrate) && gpu.hashrate > 0);
+  const addGpu = gpuLive && !quaiHasKawpow;
+
+  const baseHash = quaiLive ? Math.max(0, Math.round(d.hashrate?.total || 0)) : 0;
+  const hashrate = baseHash + (addGpu ? Math.round(gpu.hashrate) : 0);
+  const rawAcc = (quaiLive ? (d?.shares?.accepted ?? 0) : (d?.shares?.accepted ?? counters.accepted.last)) + (addGpu ? (gpu.accepted || 0) : 0);
+  const rawRej = (quaiLive ? (d?.shares?.rejected ?? 0) : (d?.shares?.rejected ?? counters.rejected.last)) + (addGpu ? (gpu.rejected || 0) : 0);
+  const live = quaiLive || addGpu;
+  const diff = quaiLive ? pickDifficulty(d.workers) : (addGpu && Number.isFinite(gpu.diff) && gpu.diff > 0 ? gpu.diff : 0);
   return {
     hashrate,
-    shares_accepted: counters.accepted.next(d?.shares?.accepted ?? counters.accepted.last),
-    shares_rejected: counters.rejected.next(d?.shares?.rejected ?? counters.rejected.last),
-    difficulty: live ? pickDifficulty(d.workers) : 0,
+    shares_accepted: counters.accepted.next(rawAcc),
+    shares_rejected: counters.rejected.next(rawRej),
+    difficulty: live ? diff : 0,
     hardware_errors: 0,
-    uptime_sec: live && Number.isFinite(d.uptimeSec) ? Math.floor(d.uptimeSec) : Math.floor((now - bridgeStartedAt) / 1000),
+    uptime_sec: quaiLive && Number.isFinite(d.uptimeSec) ? Math.floor(d.uptimeSec) : Math.floor((now - bridgeStartedAt) / 1000),
     running: live && hashrate > 0,
   };
 }
@@ -84,11 +108,11 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods
  * Start both transports. `getQuaiView` returns the hub's Quai engine view (hub.engines.quai.view()).
  * Returns { payload(), clients(), close() }; `ready` resolves once both ports listen.
  */
-export async function startB3Bridge({ getQuaiView, host = DEFAULTS.host, wsPort = DEFAULTS.wsPort, httpPort = DEFAULTS.httpPort, intervalMs = DEFAULTS.intervalMs, now = () => Date.now(), onLog = () => {} } = {}) {
+export async function startB3Bridge({ getQuaiView, getRigView = () => null, host = DEFAULTS.host, wsPort = DEFAULTS.wsPort, httpPort = DEFAULTS.httpPort, intervalMs = DEFAULTS.intervalMs, now = () => Date.now(), onLog = () => {} } = {}) {
   const counters = { accepted: new Monotonic(), rejected: new Monotonic() };
   const startedAt = now();
-  let current = toPayload(getQuaiView(), counters, { now: startedAt, bridgeStartedAt: startedAt });
-  const refresh = () => { current = toPayload(getQuaiView(), counters, { now: now(), bridgeStartedAt: startedAt }); return current; };
+  let current = toPayload(getQuaiView(), counters, { rigView: getRigView(), now: startedAt, bridgeStartedAt: startedAt });
+  const refresh = () => { current = toPayload(getQuaiView(), counters, { rigView: getRigView(), now: now(), bridgeStartedAt: startedAt }); return current; };
   const sockets = new Set();
 
   const http = createServer((req, res) => {

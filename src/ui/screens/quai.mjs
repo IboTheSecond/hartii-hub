@@ -55,7 +55,10 @@ function lanes(ctx, x, y, w, h) {
   clearRow(s, r.x, yy + 1, r.w);
   s.text(r.x, yy + 1, 'Hathor lane', S.muted); s.text(r.x + 17, yy + 1, d.hathor.active ? `merge-mining on SHA jobs (${d.hathor.payout === 'own' ? 'own address' : 'pooled, 10% in QUAI'})` : d.hathor.skip ? `off this job: ${d.hathor.skip}` : 'off', d.hathor.active ? S.ink : S.muted, r.w - 17);
   clearRow(s, r.x, yy + 2, r.w);
-  s.text(r.x, yy + 2, 'no-leak guard', S.muted); s.text(r.x + 17, yy + 2, d.guard ? `${d.guard.state} (${d.guard.mode})` : '-', S.ink);
+  const br = v.bridge;
+  const brText = br?.running ? `B3JS :${br.wsPort} (${br.clients} client${br.clients === 1 ? '' : 's'})` : br?.error ? `B3JS err` : 'B3JS off (b)';
+  s.text(r.x, yy + 2, 'no-leak guard', S.muted);
+  s.text(r.x + 17, yy + 2, trunc(`${d.guard ? `${d.guard.state} (${d.guard.mode})` : '-'}  |  ${brText}`, r.w - 17), br?.running ? S.up : S.ink);
   hrLine(ctx, r.x, r.y + r.h - 1, r.w, d.hashrate.total, v.hist.quai);
 }
 
@@ -109,7 +112,7 @@ function tools(ctx, x, y, w, h) {
 
 export default {
   id: 'quai',
-  hints: (ctx) => [['s', ctx.v.quai.running ? 'stop' : 'start'], ['up/dn', 'select'], ['enter', 'edit'], ['\u2190\u2192', 'adjust'], ['d', 'dry run'], ['m', 'mode'], ['p', 'profit'], ['o', 'doctor'], ['l', 'lmt'], ['t', 'self-test']],
+  hints: (ctx) => [['s', ctx.v.quai.running ? 'stop' : 'start'], ['up/dn', 'select'], ['enter', 'edit'], ['\u2190\u2192', 'adjust'], ['d', 'dry run'], ['m', 'mode'], ['b', ctx.v.bridge?.running ? 'bridge off' : 'bridge on'], ['p', 'profit'], ['o', 'doctor'], ['l', 'lmt'], ['t', 'self-test']],
   render(ctx, r) {
     const lh = Math.min(14, Math.floor(r.h * 0.5)), mh = Math.min(6, Math.floor(r.h * 0.22)), bh = r.h - lh - mh;
     control(ctx, r.x, r.y, 56, lh); lanes(ctx, r.x + 56, r.y, r.w - 56, lh);
@@ -128,6 +131,7 @@ export default {
       case 's': act.toggleEngine('quai'); return true;
       case 'd': act.adjust('quai.dryRun', 1); return true;
       case 'm': act.adjust('quai.mode', 1); return true;
+      case 'b': act.toggleBridge(); return true;
       case 'p': act.tool('quai', 'profit'); return true;
       case 'o': act.tool('quai', 'doctor'); return true;
       case 'l': act.tool('quai', 'lmt'); return true;

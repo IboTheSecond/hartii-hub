@@ -15,6 +15,7 @@ import { parseNvidiaSmi, NVIDIA_SMI_ARGS } from './rig/detect.mjs';
 import { sha256dProbe, loadBench, addBench } from './bench.mjs';
 import { tilde } from './format.mjs';
 import { hubHome, saveConfig, FIELDS, checkField, setPath, getPath } from './config.mjs';
+import { startB3Bridge, DEFAULTS as BRIDGE_DEFAULTS } from './bridge/b3js.mjs';
 
 const MAX_LOGS = 2000, MAX_EVENTS = 200, HIST = 240;
 const push = (a, v, n) => { a.push(v); if (a.length > n) a.splice(0, a.length - n); };
@@ -22,7 +23,7 @@ const push = (a, v, n) => { a.push(v); if (a.length > n) a.splice(0, a.length - 
 export class Hub extends EventEmitter {
   constructor({ config, configFile, now = () => Date.now(), env = process.env } = {}) {
     super();
-    Object.assign(this, { config, configFile, now, env, logs: [], events: [], hist: { cpu: [], mem: [], quai: [], monero: [], gpu: [] }, hw: null, rig: null, sys: { cpuPct: 0, memFree: 0, memTotal: 0, memUsedPct: 0, tempC: null, cores: 0 }, laptop: 'unknown', tools: {}, benchRunning: null, timer: null, closing: false });
+    Object.assign(this, { config, configFile, now, env, logs: [], events: [], hist: { cpu: [], mem: [], quai: [], monero: [], gpu: [] }, hw: null, rig: null, bridge: null, bridgeError: null, sys: { cpuPct: 0, memFree: 0, memTotal: 0, memUsedPct: 0, tempC: null, cores: 0 }, laptop: 'unknown', tools: {}, benchRunning: null, timer: null, closing: false });
     this.sampler = new SysSampler();
     this.benchFile = join(hubHome(env), 'bench.json');
     this.benchHistory = loadBench(this.benchFile);
@@ -40,9 +41,42 @@ export class Hub extends EventEmitter {
 
   start({ detect = true } = {}) {
     if (detect) this.detectRig().catch(() => {});
+    if (this.config.bridge?.enabled) this.startBridge().catch(() => {});
     this.sampleOnce();
     this.timer = setInterval(() => this.sampleOnce(), 1000); this.timer.unref?.();
   }
+  async startBridge() {
+    if (this.bridge) return { ok: true, ports: this.bridge.ports };
+    const b = this.config.bridge || BRIDGE_DEFAULTS;
+    try {
+      this.bridge = await startB3Bridge({
+        getQuaiView: () => this.engines.quai.view(),
+        getRigView: () => this.rig?.view?.() ?? null,
+        host: b.host || BRIDGE_DEFAULTS.host,
+        wsPort: b.wsPort ?? BRIDGE_DEFAULTS.wsPort,
+        httpPort: b.httpPort ?? BRIDGE_DEFAULTS.httpPort,
+        now: this.now,
+        onLog: (l) => this.note(l),
+      });
+      this.bridgeError = null;
+      this.emit('change');
+      return { ok: true, ports: this.bridge.ports };
+    } catch (e) {
+      this.bridgeError = e.message;
+      this.note(e.message, 'warn');
+      this.emit('change');
+      return { ok: false, reason: e.message };
+    }
+  }
+  async stopBridge() {
+    if (!this.bridge) return { ok: true };
+    const br = this.bridge; this.bridge = null;
+    await br.close().catch(() => {});
+    this.note('b3js bridge stopped');
+    this.emit('change');
+    return { ok: true };
+  }
+  async toggleBridge() { return this.bridge ? this.stopBridge() : this.startBridge(); }
   async sampleOnce() {
     this.sys = this.sampler.sample();
     push(this.hist.cpu, this.sys.cpuPct, HIST); push(this.hist.mem, this.sys.memUsedPct, HIST);
@@ -79,6 +113,7 @@ export class Hub extends EventEmitter {
     if (q.running) list.push('Quai miner'); if (m.running) list.push('Monero miner');
     if (this.benchRunning) list.push(`benchmark (${this.benchRunning})`);
     if (this.rig?.running) list.push('Dual rig (GPU miner + front + CPU)');
+    if (this.bridge) list.push(`B3JS bridge (:${this.bridge.ports.ws})`);
     return list;
   }
   guardFor(id) {
@@ -159,12 +194,15 @@ export class Hub extends EventEmitter {
 
   view() {
     const q = this.engines.quai.view(), m = this.engines.monero.view();
+    const b = this.config.bridge || BRIDGE_DEFAULTS;
     return { now: this.now(), demo: false, cfg: this.config, quai: q, monero: m, sys: this.sys, laptop: this.laptop, cpuModel: cpuModel(), hist: this.hist, events: this.events, logs: this.logs, tools: { ...this.tools },
       bench: { running: this.benchRunning, history: this.benchHistory }, running: this.runningSummary(), rig: this.#rigView(),
+      bridge: { running: !!this.bridge, host: b.host || BRIDGE_DEFAULTS.host, wsPort: this.bridge?.ports?.ws ?? b.wsPort ?? BRIDGE_DEFAULTS.wsPort, httpPort: this.bridge?.ports?.http ?? b.httpPort ?? BRIDGE_DEFAULTS.httpPort, clients: this.bridge?.clients() ?? 0, error: this.bridgeError },
       paths: { quai: this.#path(this.engines.quai), monero: this.#path(this.engines.monero) } };
   }
   async close() {
     this.closing = true; clearInterval(this.timer);
+    await this.stopBridge().catch(() => {});
     if (this.rig?.running) await this.rig.stop().catch(() => {});
     await this.stopAll();
   }

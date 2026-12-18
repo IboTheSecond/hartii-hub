@@ -20,10 +20,19 @@ export function planRig(hw, cfg, { gpuUsdPerDay = null, cpuKhs = null, usdPerKwh
     economics = { revenueUsdPerDay: revenue, powerUsdPerDay: power, netUsdPerDay: net, usdPerKwh: price,
       verdict: net < 0 ? `not profitable at ${price} USD/kWh: loses ${(-net).toFixed(2)} USD/day before platform power (assumes ${r.cpuWatts} W CPU, GPU at its power limit)` : `profitable on paper at ${price} USD/kWh: +${net.toFixed(2)} USD/day before platform power` };
   }
+  const hasExternalXmrig = Boolean(r.xmrig?.path && String(r.xmrig.path).trim());
+  const cpuEngine = hasExternalXmrig ? 'xmrig' : (r.cpuEngine || 'hartii-randomx');
+  const cpuEngineLabel = cpuEngine === 'xmrig' ? 'xmrig (external, user-installed)' : 'hartii-rx (beta, unbenched vs XMRig)';
+  if (cpuEngine !== 'xmrig') notes.push('CPU engine is hartii-rx (beta, unbenched vs XMRig). Set rig.xmrig.path to a user-installed XMRig binary for production CPU hashrate.');
+
+  const hasExternalGpuMiner = Boolean(r.gpuMiner?.path && String(r.gpuMiner.path).trim());
+  const gpuEngineLabel = hasExternalGpuMiner ? `${r.gpuMiner.path} (external, user-installed)` : 'hartii-kawpow (beta, unbenched vs T-Rex/lolMiner)';
+  if (!hasExternalGpuMiner) notes.push('No external KawPoW miner set (rig.gpuMiner.path). Native hartii-kawpow is beta (unbenched vs T-Rex/lolMiner); point T-Rex or lolMiner at :3335 for production GPUs.');
+
   return {
-    cpu: { engine: r.cpuEngine, threads, safeThreads: safe, ramNeededMB: randomxRamNeededMB(threads), priority: 'below-normal', mode: 'full' },
+    cpu: { engine: cpuEngine, engineLabel: cpuEngineLabel, threads, safeThreads: safe, ramNeededMB: randomxRamNeededMB(threads), priority: 'below-normal', mode: 'full' },
     gpu: { name: gpu?.name ?? null, vramMB: gpu?.vramMB ?? null, powerLimitW, powerLimitPct: r.gpuPowerLimitPct, tempTargetC: 70, cutoffC: r.gpuMaxC,
-      front: { engine: 'hartii-miner', lane: 'KawPoW', port: cfg.quai.kawpowPort || 3335, mode: cfg.quai.mode }, miner: r.gpuMiner.path || null },
+      front: { engine: 'hartii-miner', lane: 'KawPoW', port: cfg.quai.kawpowPort || 3335, mode: cfg.quai.mode }, miner: r.gpuMiner.path || null, engineLabel: gpuEngineLabel },
     quaiDryRun: cfg.quai.dryRun, economics, notes,
   };
 }

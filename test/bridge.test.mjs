@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Monotonic, pickDifficulty, toPayload, acceptKey, textFrame, readFrames, startB3Bridge } from '../src/bridge/b3js.mjs';
+import { Monotonic, pickDifficulty, toPayload, acceptKey, textFrame, readFrames, startB3Bridge, envConfig } from '../src/bridge/b3js.mjs';
+import { Hub } from '../src/hub.mjs';
+import { defaultConfig } from '../src/config.mjs';
 
 const view = (over = {}) => ({ state: 'running', running: true, data: { fresh: true, uptimeSec: 120, hashrate: { total: 39_514_061.4 }, shares: { accepted: 12, rejected: 1 }, workers: [{ hashrate: 5, diff: 100 }, { hashrate: 30e6, diff: 4e9 }] }, ...over });
 const counters = () => ({ accepted: new Monotonic(), rejected: new Monotonic() });
@@ -107,4 +109,37 @@ test('binds localhost by default and refuses a busy port with a clear message', 
 test('the bridge is written from the public spec: no B3JSCE source is copied in', () => {
   const src = readFileSync(new URL('../src/bridge/b3js.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /Bun\.serve|QuaiMinerClient|from ['"]@b3js/);
+});
+
+test('envConfig honors QAXE_MW_WS_PORT, QAXE_MW_HTTP_PORT, QAXE_MW_POLL_MS with safe fallback', () => {
+  assert.deepEqual(envConfig({ QAXE_MW_WS_PORT: '18001', QAXE_MW_HTTP_PORT: '18081', QAXE_MW_POLL_MS: '500' }), { wsPort: 18001, httpPort: 18081, intervalMs: 500 });
+  assert.deepEqual(envConfig({ QAXE_MW_WS_PORT: '999999', QAXE_MW_POLL_MS: '10' }), { wsPort: 8001, httpPort: 8081, intervalMs: 1000 });
+});
+
+test('dual-rig GPU telemetry feeds payload without double-counting when KawPoW worker is already in hartii-miner', () => {
+  const gpuOnly = { roles: { gpu: { running: true, hashrate: 28_500_000, accepted: 5, rejected: 1, diff: 2048 } } };
+  const stoppedQuai = { state: 'stopped', running: false, data: null };
+  const p1 = toPayload(stoppedQuai, counters(), { rigView: gpuOnly, now: 10_000, bridgeStartedAt: 0 });
+  assert.equal(p1.hashrate, 28_500_000);
+  assert.equal(p1.shares_accepted, 5);
+  assert.equal(p1.running, true);
+
+  // When hartii-miner already reports a live KawPoW worker, GPU hashrate must NOT be double-counted
+  const quaiWithKawpow = view({ data: { fresh: true, uptimeSec: 60, hashrate: { total: 28_500_000 }, shares: { accepted: 5, rejected: 1 }, workers: [{ algo: 'KawPoW', hashrate: 28_500_000, diff: 2048 }] } });
+  const p2 = toPayload(quaiWithKawpow, counters(), { rigView: gpuOnly, now: 10_000, bridgeStartedAt: 0 });
+  assert.equal(p2.hashrate, 28_500_000);
+  assert.equal(p2.shares_accepted, 5);
+});
+
+test('Hub.toggleBridge starts, reports live view state, and closes cleanly on hub.close()', async () => {
+  const cfg = defaultConfig({ cores: 4, env: {} });
+  cfg.bridge = { enabled: false, host: '127.0.0.1', wsPort: 0, httpPort: 0 };
+  const hub = new Hub({ config: cfg, configFile: null });
+  assert.equal(hub.view().bridge.running, false);
+  const r = await hub.toggleBridge();
+  assert.equal(r.ok, true);
+  assert.equal(hub.view().bridge.running, true);
+  assert.ok(hub.view().running.some((s) => s.includes('B3JS bridge')));
+  await hub.close();
+  assert.equal(hub.view().bridge.running, false);
 });

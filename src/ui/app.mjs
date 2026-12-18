@@ -135,6 +135,13 @@ export class App {
         self.ui.modal = { type: 'confirm', title: 'Start dual rig', lines: lines.flatMap((m) => (m ? wrap(m, 70) : [''])), footer: 'y start   n cancel', onYes: go };
       },
       async redetect() { if (demoBlock()) return; await self.hub.detectRig(); self.hub.rig?.refresh(); self.act.toast('hardware re-detected', 'good'); },
+      async toggleBridge() {
+        if (demoBlock()) return;
+        const wasOn = !!self.hub.bridge;
+        const r = await self.hub.toggleBridge();
+        if (!r.ok) self.act.toast(r.reason || 'B3JS bridge failed', 'error', 6000);
+        else self.act.toast(wasOn ? 'B3JS bridge stopped' : `B3JS bridge on :${r.ports?.ws ?? self.cfg.bridge?.wsPort ?? 8001}`, 'good');
+      },
       async tool(engine, name) { if (demoBlock()) return; const r = await self.hub.runTool(engine, name); self.act.toast(`${engine} ${name}: ${r.ok ? 'done' : r.error || r.reason || 'failed'}`, r.ok ? 'good' : 'warn'); },
       async bench(kind) { if (demoBlock()) return; self.act.toast(`benchmark ${kind} started`, 'info'); const r = await self.hub.runBench(kind); self.act.toast(r.ok ? `benchmark ${kind} done` : r.reason || 'benchmark failed', r.ok ? 'good' : 'warn'); },
     };
